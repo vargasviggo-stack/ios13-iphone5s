@@ -51,3 +51,8 @@ Format:
 - Fixed ORDER/FAMILIES to the 5s driver set; blanked the ipad4 address-keyed tables.
 - `infer` now passes for 19/20 transplant bundles automatically. Sole blocker: AppleH6ADBE0, an anonymous
   class (plain@0xfffffff0074f6a08) in its signature inference. Documented in KERNEL-PORT.md.
+
+## 2026-12-27 (b) — prepare completes (19 drivers), receivers.json generated
+- Deferred H6ADBE0 (display); prepare now runs clean end-to-end on the iphone6 kernel.
+- Noted 3 minor leave-one-out inference mismatches to seed later (WLAN x2, IOAccel x1).
+- Next: the offline kernelcache build (family_port/native_build) to surface the remaining facts in audit/ledger.

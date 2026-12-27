@@ -70,3 +70,26 @@ around that site, register the plain class or add a correct iphone6 receiver see
 
 After step 1: step 2 (12-side fact tables surfaced by the build's ledger.json) and step 3 (the offline
 kernelcache build) still follow.
+
+## Update 2026-12-27 (b) — prepare pipeline completes for the 5s
+
+With H6ADBE0 deferred, `python -m patches.lib.epitaxy.classes.prepare` now runs end-to-end (exit 0) on the
+iphone6 kernel and writes the full derived set: match.json, pairs.json, data.json, datamap.json,
+layouts.json, owners13.json, **receivers.json**. Inference is defined for all 19 transplanted bundles
+(pmgr family, CLPC, SmartIO, D2045, SamsungMIPIDSI, PinotLCD, ChestnutDisplayPMU, CS42L67, VXE380, the four
+BCM WLAN kexts, BasebandN51, IOAcceleratorFamily, AGXFirmwareKextG3, AGXG3).
+
+Known leave-one-out mismatches to refine later with targeted seeds (not blockers):
+- AppleBCMWLANCoreLegacy @0xfffffff008033090 — AppleBCMWLANUserClient inferred as …BusInterface
+- AppleBCMWLANBusInterfaceHSIC @0xfffffff0080b0600 — HSICMbufBouncingAdapter vs …WrappingAdapter
+- IOAcceleratorFamily @0xfffffff00870fc5c — IOAccelSharedNamespace vs IOAccelCommandBuffer
+
+Deferred: AppleH6ADBE0 (display back-end) — 6 of its functions take an unnamed private class
+(vtable 0xfffffff0074f6a08, a real plain class, not matched to a 13 vtable) as a parameter. Resolve by
+registering that plain class's size or re-deriving ADBE0's IOSurface site-seeds at iphone6 addresses;
+best validated against the device.
+
+### Next: step 3 — the offline kernelcache build
+`family_port` / `native_build` turn the J96 13.7 base kernel (stripped + grown) plus the derived tables
+into a rebuilt kernelcache, reporting unresolved items in `audit.json` / `ledger.json` (that is where the
+remaining step-2 fact work surfaces concretely). This needs the grown J96 base image prepared first.

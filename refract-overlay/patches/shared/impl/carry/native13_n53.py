@@ -68,3 +68,9 @@ SLOT_RET = {}
 MANUAL = {}
 SETTLED = {}
 ACCEPTED = {}
+
+# H6ADBE0 (display back-end) deferred: iphone6 signature inference pins 6 of its functions' params to an
+# unnamed private class (vtable 0xfffffff0074f6a08) that needs a registered size or re-derived IOSurface
+# site-seeds (J72 pinned ADBE0 receivers to IOSurface). Drop it from the transplant so the rest of the
+# pipeline advances; display back-end bring-up is a dedicated later task (see KERNEL-PORT.md).
+ORDER = [b for b in ORDER if b != "com.apple.driver.AppleH6ADBE0"]
