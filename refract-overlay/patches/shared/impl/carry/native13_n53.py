@@ -93,6 +93,21 @@ MANUAL = {
         "arg:0xfffffff008444870:1": "AppleD2045PMURTC",
         "arg:0xfffffff008444ac0:0": "AppleD2045PMURTC",
     },
+    # 12->13 whole-kernel address pairs the harvest matcher found but kept below match.json's threshold
+    # (the resolver reads match.json, not all.json, so they must be promoted here). Each is the matcher's
+    # own pairing; evidence/score in the comment. Integer keys are read by maps.known().
+    0xfffffff0075e3950: 0xfffffff0070f50a8,   # score 1.00, call-position 2 votes + skeleton 1.00
+    0xfffffff0075e3cf8: 0xfffffff0070f5280,   # score 0.81, unique identical string set
+    0xfffffff00760328c: 0xfffffff007109928,   # score 0.63, call-position 2 votes (runner-up 0)
+    0xfffffff0076034f8: 0xfffffff007109ab4,   # score 0.67, call-position 2 votes (runner-up 0)
+    0xfffffff00763ac30: 0xfffffff00712f348,   # score 0.86, source-order squeeze
+    0xfffffff00774c488: 0xfffffff0071ee0dc,   # score 1.00, unique identical skeleton
+    0xfffffff00774c644: 0xfffffff0071ee1ec,   # score 1.00, call-position + skeleton 1.00
+    0xfffffff007ad1ff8: 0xfffffff0074e1df8,   # score 0.97, source-order squeeze
+    0xfffffff007cbcc78: 0xfffffff0076619a8,   # score 0.82, source-order squeeze
+    0xfffffff007ce92c8: 0xfffffff00768d31c,   # score 1.00, unique identical skeleton
+    0xfffffff0083e2afc: 0xfffffff00650a3c4,   # score 0.90, shape (consecutive-run anchor)
+    0xfffffff0083e2b24: 0xfffffff00650a3ec,   # score 0.82, shape (consecutive-run anchor)
 }
 SETTLED = {}
 SETTLED_FIELDS = {}

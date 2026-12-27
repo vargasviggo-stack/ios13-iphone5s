@@ -94,3 +94,9 @@ Format:
   arg-pins; watchdog ptmf via SETTLED_CALLS). All kept drivers rewrite 0 unknown / 0 failures.
 - New blocker: 26 iOS-12 kernel addresses unresolved to iOS-13 (family_build Unresolved) — map via MANUAL
   integer keys by symbol. Next task.
+
+## 2026-12-27 (i) — 12->13 matching: 26 -> 14
+- Regenerated harvest match.json (2317->2379). Built the whole-kernel Matcher in-process and promoted its
+  strong pairings (unique skeleton / unique string set / call-position / source-order squeeze, score 0.63-1.0)
+  into MANUAL as integer 12->13 keys. 12 addresses resolved; 14 remain (tiny identical leaf functions,
+  a consecutive run, and 3 global data objects).
