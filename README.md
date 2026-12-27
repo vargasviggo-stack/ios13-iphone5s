@@ -6,6 +6,19 @@ which already has a verified A7 device: the iPad Air (j72), a near-twin of the 5
 
 Hobby project on hardware the author owns. Boot is always *tethered*. And fully vibecoded.
 
+## Quick start (open and run)
+
+On a Mac with Xcode Command Line Tools + Python 3:
+
+```sh
+bash n53kit.sh          # then pick  A) Do everything
+```
+
+`A) Do everything` clones refract, applies the n53 overlay, registers the public iPhone 5s IPSW, fetches
+the small boot-set firmware, and builds the A7 kernelcache — behind one confirmation. A clean result shows
+`verify_problems: []` and 10 kexts. Double-clicking `n53kit.command` does the same in Terminal. Build the
+shareable bundle with `tools/make_release.sh`.
+
 ## Status
 
 **Kernel port done (offline).** The iphone6 12→13 symbol port resolves fully (26/26, zero guesses) and
