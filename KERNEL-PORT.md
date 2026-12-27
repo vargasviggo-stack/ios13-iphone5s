@@ -442,3 +442,24 @@ iPad mini 2 12.5.8 KernelCache and leaning on j72's shipping, author-verified re
 family_port emits the synthesized A7-kext component; a bootable image still needs the j96 base merge +
 devicetree + trustcache + the tethered checkm8/gaster boot chain, which is on-device work on the Mac.
 iOS 12 stays untouched (a tethered panic just reboots to iOS 12); never run `llb dfu` on A7.
+
+---
+
+## Update (o) — polish: verified the 5 "unknown" rewrite residues are safe
+
+Enumerated exactly what family_port leaves as `unknown` (left as the original iOS-12 instruction, which is
+the safe default — the build still emits and `verify` passes with these):
+
+- **AppleARMWatchDogTimer ×1** — `0x7d52b58`, a pointer-to-member-function dispatch with off=0; the
+  (offset,flag) is loaded from memory, so there is no code immediate to rewrite. The shipping **j72 port
+  has the identical `unknown 1` here**, so this is safe by precedent.
+- **AppleD2045PMU ×4** — vcalls at 0x844484c/908/99c/9bc, each `ldr x8,[x3,#0x28|0x48]; ...; blr x8` with a
+  `(self, &value, size=8)` register/RAM-accessor signature. All three receivers trace back to the incoming
+  arg **x3**, a D2045PMU-internal *functor* object (AppleD2045PMURegisterAccessFunction / RamAccessFunction).
+  Those classes are iPhone-5s-specific (Dialog D2045; absent in j96, which is why j72 has no D2045PMU at
+  all), so refract synthesizes them **wholesale with the iOS-12 layout preserved** — the +0x28/+0x48
+  function-pointer field offsets are therefore unchanged and the original dispatch is correct.
+
+Conclusion: no behavioral change needed; these were already handled by the safe default. The emitted
+`kernelcache.a7_kexts.raw` is sound (audit: verify_problems [], 0 guessed slots, 0 failures). Worth a second
+look only if a display-up (non-headless) boot later misbehaves in power management.

@@ -132,3 +132,9 @@ Format:
 - family_port completes clean (exit 0, 0 unresolved, 0 failures); 10 essential A7 kexts synthesized ->
   kernelcache.a7_kexts.raw (~36 MB). GPU/WLAN/audio/video/display-backend deferred (headless first boot).
 - Offline kernel symbol-resolution stage COMPLETE, zero wrong guesses. Next phase needs the device.
+
+### 2026-12-27 (cont.) — polish: 5 rewrite "unknown" residues verified safe
+- Watchdog ptmf 0x7d52b58 (off=0, loaded from memory; identical to shipping j72's unknown 1).
+- D2045PMU x4 vcalls: functor field-pointer dispatches (off 0x28/0x48) on 5s-specific D2045 classes that
+  are synthesized wholesale with iOS-12 layout preserved -> offsets unchanged -> original dispatch correct.
+- No byte changes; build already emitted them safely. Kernelcache confirmed sound.
