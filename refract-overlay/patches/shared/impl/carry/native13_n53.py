@@ -62,7 +62,7 @@ VIRTUAL = {
     # and the metaclass ctor both fall inside, no neighbour functions intrude. parent = owning 12 bundle.
     "com.apple.driver.AppleARMWatchDogTimer": dict(
         parent="com.apple.driver.AppleARMPlatform",
-        lo=0xfffffff007d52158, hi=0xfffffff007d535c0,
+        lo=0xfffffff007d52158, hi=0xfffffff007d53590,
         note="iphone6 AppleARMWatchDogTimer (0x500); AppleD2045PMUWatchDogTimer inherits it. Range = ctor "
              "to last own metaclass fn; AppleARMPWM's block starts at hi. UNVERIFIED on hardware.",
     ),

@@ -83,3 +83,8 @@ Format:
 - Revealed the real blocker: AppleARMWatchDogTimer is abstract (null alloc), so the engine's virtual-class
   path (vtable via alloc->ctor) can't bind its vtable. J96 ships AppleS5L8960XWatchDogTimer (flattened) but
   not AppleARMWatchDogTimer. Engine/design-level fix needed. Full chain in KERNEL-PORT.md.
+
+## 2026-12-27 (g) — WATCHDOG SOLVED
+- Correct VIRTUAL range: lo=0x7d52158 (ctor), hi=0x7d53590 (before AppleARMPWM's ctor). Watchdog vtable now
+  resolves to 0x7410810/177 and the build passes _check_slot_maps. Pure config fix.
+- Next: Wi-Fi HSIC stack virtual-call seeds (deferrable for a first headless build).

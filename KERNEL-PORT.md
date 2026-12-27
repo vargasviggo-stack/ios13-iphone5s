@@ -239,3 +239,20 @@ real vtable (0x7410810). Options to explore next (engine/design-level, best vali
 the resolver to fall back to the constructor's vtable store when alloc is null; or model the 5s PMU
 watchdog against the 13 `AppleS5L8960XWatchDogTimer` hierarchy that J96 already ships. This remains the
 sole gate to emitting a first (headless, GPU-deferred) kernelcache.
+
+## Update 2026-12-27 (h) — WATCHDOG SOLVED (config-only); build passes the slot-map gate
+
+The watchdog blocker was my `VIRTUAL` range all along, not an engine limit. Final correct range:
+`lo=0xfffffff007d52158` (the class C++ constructor, which stores the class vtable at this+0),
+`hi=0xfffffff007d53590` (the start of the neighbour AppleARMPWM's constructor). Why it works:
+- `lo` at the constructor → `classes()` finds the class vtable store (0x7410810) in scope.
+- `hi` just below AppleARMPWM's constructor (0x7d53590, which stores PWM's vtable 0x7410e30 at 0x7d5359c)
+  → PWM's vtable is no longer referenced inside the stub, so it drops out of the candidate set. The
+  abstract class then has exactly one free vtable (0x7410810) and the engine's abstract-class fallback
+  assigns it (177 slots). Verified: `_derived_of` now returns vtable=0x7410810, slots=177.
+
+`family_port` now passes `_check_slot_maps` and rewrites far more. Next wave of blockers: the **Wi-Fi HSIC
+stack** (AppleBCMWLANBusInterfaceHSIC / HSICShim / HSICDevice / BCMWLANCoreLegacy) has many virtual-call
+sites whose receiver type can't be inferred (IOUSBHostPipe / IOUSBHostIOSource slot shifts) — the same
+per-site LOAD_SEEDS/receiver-seed work as the GPU. Wi-Fi is not needed to boot, so these can be deferred
+for a first minimal/headless kernelcache (core + PMU + display-panel + audio), then added a wave at a time.
