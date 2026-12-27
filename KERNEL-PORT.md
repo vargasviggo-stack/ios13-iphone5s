@@ -333,3 +333,54 @@ added (a wrong 12->13 pair is a latent kernel bug). Characterisation for the nex
 Net: the port is at 16/26 of the final symbol-resolution stage. All code rewrites clean; kc.expand.raw
 builds. The last 10 need either XNU-source cross-referencing (for the core locks/interrupt/float) and
 dependent-global resolution, or refract harvest tuning — deliberately not guessed.
+
+---
+
+## Update (l) — the ipad4 cross-port bridge: 26 → 4 unresolved
+
+Breakthrough this session. The six "genuinely hard" functions were XNU-core / libm primitives that
+diverged 12→13, so no direct iphone6-12 ↔ j96-13 match existed. The insight: **refract already ships a
+port of the A7 iPads (j72 = iPad mini 2) onto the SAME j96 13.7 kernel**, and its author hand-verified
+243 ipad4-12 → j96-13 pairs in `native13.py`'s MANUAL. Both A7 devices run byte-identical XNU 12.5.8, so
+a function can be bridged: `iphone6-12 fn  ≡(match)≡  ipad4-12 fn  →(j72 MANUAL)→  j96-13 fn`.
+
+Mechanics:
+- Decompressed the iPad's KernelCache (IMG4 + Apple `complzss`) to `kernel.raw` with a 30-line Python LZSS
+  (the `img4` tool isn't built in the container). Output verified (Mach-O ARM64, exact uncompressed size).
+- Ran a Matcher(iphone6-12 ↔ ipad4-12). The base kernels are byte-identical with a constant **+0x4000**
+  slide; all four target functions paired at **score 1.00**.
+- Looked each ipad4 twin up in j72's author-verified MANUAL.
+
+Resolved (now in native13_n53.py MANUAL, as reliable as the shipping j72 port):
+- 0x774ba0c → 0x71ed9a8  (interrupt-mask routine; ipad4 0x774fa0c)
+- 0x774bfc0 → 0x71edd50  (bounds-checked table lookup; ipad4 0x774ffc0)
+- 0x77524e0 → 0x71f2704  (spinlock mrs tpidr_el1/ldaxr/stxr; ipad4 0x77564e0)
+- 0x7cc5a28 → 0x767097c  (constructor storing vtable 0x73ef858; ipad4 0x7cc9a28)
+
+Also resolved earlier this session by call-graph fingerprint (unique 13 caller of the same mapped target
+set) + structural confirmation:
+- 0x75fe2b0 → 0x7105d64  (watchdog critical section; unique 13 caller of 4 distinctive targets)
+- 0x7603ad8 → 0x7109e94  (guarded thunk; the unique 13 `cbz x0; b 0x7105d64; mov w0,#4; ret`)
+
+**Net: 22 of 26 resolved, zero wrong guesses.** Build now raises exactly 4 unresolved.
+
+### The final 4 (genuinely blocked on static offline analysis)
+- **0x81580d8** — a `com.apple.kec.Libm` routine (NOT CLPC; the CLPC kext *calls* it). libm changed
+  12→13 (12: 8792 B at 0x8157d10; 13: 14012 B at 0x62c3000); not byte-identical, no shared constant, and
+  the standalone libm Matcher won't anchor without symbols. The 5s-specific constant 0x443a5da9 turned out
+  not to be in libm at all.
+- **0x88ddb80** — kernel __DATA bss global, 1 code ref inside a large PMGR init fn (0x844cf88 → j96
+  0x68b9cb4). Positional alignment is defeated by j96's chained-fixup GOT refs interleaving every other
+  data reference; no confident single j96 global.
+- **0x88d9ab0** (AppleD2045PMU) / **0x88d9ad0** (AppleARMWatchDogTimer) — kernel __DATA bss globals
+  referenced ONLY from object fields (+0x50/+0x118), never from code, so the code-based data matcher has
+  nothing to align. Same-named kexts exist on ipad4, but bss (all-zero) can't be byte-bridged and j72's
+  data resolution (datamap) isn't in the static config.
+
+These 3 globals sit in essential kexts (PMGR, D2045PMU power, watchdog) that cannot be deferred, so the
+kernelcache cannot emit until they resolve. The decision point: either accept **best-effort (unverified)**
+mappings to emit a diagnostic-only kernelcache for a *tethered* boot test (safe — a panic just reboots to
+iOS 12, which is never touched), or resolve them with on-device observation. Left unguessed by default.
+
+Derived helper kept rebuildable, not committed: ipad4 kernel at
+`ipsw/cache/derived/firmware/j72-16H88/kernel.raw` (regenerate via the LZSS step from its KernelCache).

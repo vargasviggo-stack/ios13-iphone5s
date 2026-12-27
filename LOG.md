@@ -114,3 +114,13 @@ Format:
   CLPC float 0x81580d8, table-lookup 0x774bfc0, thunk 0x7603ad8, ctor 0x7cc5a28) + three BSS globals
   (0x88d9ab0, 0x88d9ad0, 0x88ddb80, all zero-init __DATA, matched by usage). Exhausted automated structural
   levers; these need XNU-source cross-reference / usage analysis. Not guessed.
+
+### 2026-12-27 — ipad4 cross-port bridge: 12→13 resolution 17→22/26
+- Decompressed iPad mini 2 (j72) 12.5.8 KernelCache (IMG4+complzss) to kernel.raw via a Python LZSS impl
+  (img4 tool absent). Built Matcher(iphone6-12 ↔ ipad4-12): base kernels byte-identical, +0x4000 slide.
+- Bridged 4 diverged XNU primitives (interrupt-mask, spinlock, table-lookup, a constructor) through j72's
+  243 author-verified ipad4→j96 MANUAL pairs — score 1.00 on the 12↔12 leg; as reliable as shipping j72.
+- Also resolved watchdog critical-section + its guarded thunk by call-graph fingerprint.
+- Build now raises exactly 4 unresolved: libm 0x81580d8 (called by CLPC), and 3 kernel bss globals in
+  PMGR/D2045PMU/watchdog (object-field / fixup-obscured refs). Essential kexts → can't defer to emit.
+- Zero wrong guesses throughout. native13_n53.py MANUAL mirrored to refract-overlay.

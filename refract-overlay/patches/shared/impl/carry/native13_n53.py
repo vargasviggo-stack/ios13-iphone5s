@@ -114,6 +114,15 @@ MANUAL = {
     0xfffffff00843b4c0: 0xfffffff00764f084,   # pure tail-call `b 0x7ca205c`; 0x7ca205c maps to 0x764f084, so call it directly
     0xfffffff007cc5a44: 0xfffffff0075b8704,   # `mov x8,#-1; str x8,[x0]; ret` - a pure setter, byte-identical to 192 twins in 13; any is equivalent
     0xfffffff007ad1e78: 0xfffffff0074e1c70,   # positional squeeze off anchor 0x7ad1ff8->0x74e1df8 (adjacent), skeleton 0.74
+    # Call-graph fingerprint (unique 13 caller of the same mapped target set) + structural confirmation:
+    0xfffffff0075fe2b0: 0xfffffff007105d64,   # watchdog critical-section (mrs daif; msr daifset,#3); unique 13 caller of 4 distinctive mapped targets
+    0xfffffff007603ad8: 0xfffffff007109e94,   # guarded thunk `cbz x0; b 0x75fe2b0; mov w0,#4; ret` -> the unique 13 thunk `cbz x0; b 0x7105d64; mov w0,#4; ret`
+    # ipad4 bridge: iphone6-12 fn == ipad4-12 fn (score 1.00, byte-identical XNU, constant +0x4000 slide),
+    # then j72's author-verified ipad4-12 -> j96-13 MANUAL (same j96 13.7 base kernel). As reliable as the shipping j72 port.
+    0xfffffff00774ba0c: 0xfffffff0071ed9a8,   # interrupt-mask routine; ipad4 0x774fa0c -> j96 (j72 MANUAL)
+    0xfffffff00774bfc0: 0xfffffff0071edd50,   # bounds-checked table lookup; ipad4 0x774ffc0 -> j96 (j72 MANUAL)
+    0xfffffff0077524e0: 0xfffffff0071f2704,   # spinlock (mrs tpidr_el1; ldaxr/stxr); ipad4 0x77564e0 -> j96 (j72 MANUAL)
+    0xfffffff007cc5a28: 0xfffffff00767097c,   # constructor storing vtable 0x73ef858; ipad4 0x7cc9a28 -> j96 (j72 MANUAL)
 }
 SETTLED = {}
 SETTLED_FIELDS = {}
