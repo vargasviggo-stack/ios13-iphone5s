@@ -56,3 +56,9 @@ Format:
 - Deferred H6ADBE0 (display); prepare now runs clean end-to-end on the iphone6 kernel.
 - Noted 3 minor leave-one-out inference mismatches to seed later (WLAN x2, IOAccel x1).
 - Next: the offline kernelcache build (family_port/native_build) to surface the remaining facts in audit/ledger.
+
+## 2026-12-27 (c) — offline build reaches code rewriting
+- Derived + enabled the virtual AppleARMWatchDogTimer base (lo/hi span 0x1430); added as D2045 family member.
+- Trimmed a stray trailing Mach-O from the J96 base kernel so kc_expand's preconditions pass (kernel.base.raw).
+- family_port now synthesizes all families, strips A8 originals, expands the KC and rewrites code (0 failures so far).
+- Next concrete fact: AppleCLPCSampler vtable slots (16->17, 17->18) need a GRAFTS/slot decision. See KERNEL-PORT.md.

@@ -93,3 +93,40 @@ best validated against the device.
 `family_port` / `native_build` turn the J96 13.7 base kernel (stripped + grown) plus the derived tables
 into a rebuilt kernelcache, reporting unresolved items in `audit.json` / `ledger.json` (that is where the
 remaining step-2 fact work surfaces concretely). This needs the grown J96 base image prepared first.
+
+## Update 2026-12-27 (c) — the offline build now runs into real vtable surgery
+
+Two fixes landed and the build advanced a long way:
+
+1. **Virtual watchdog base derived.** `AppleD2045PMU` contains `AppleD2045PMUWatchDogTimer :
+   AppleARMWatchDogTimer`, and `AppleARMWatchDogTimer` (size 0x500, super `IOWatchDogTimer`) is not a class
+   in J96 13.7. Restored `VIRTUAL` with it, carved from the iphone6 12.5.8 kernel:
+   `lo=0xfffffff007d52188, hi=0xfffffff007d535b8` (span 0x1430; J72's ipad4 span is 0x1438). `lo` = the
+   class's first own vtable-slot function, `hi` = the first `AppleARMPWM` function after its metaclass
+   constructor; slot 7 and the metaclass ctor both fall inside, no neighbour functions intrude. Added
+   `AppleARMWatchDogTimer` as the first member of the D2045 family so it is synthesized and provides the
+   base vtable. (Range UNVERIFIED on hardware.)
+
+2. **Base-kernel tail trimmed.** The extracted J96 `kernel.raw` had a second, unrelated arm64 Mach-O
+   (0xc000 bytes, magic 0xfeedfacf) appended after `__PRELINK_INFO`, which failed `kc_expand`'s
+   "`__PRELINK_INFO` is the highest segment and at EOF" precondition. Truncating to the end of
+   `__PRELINK_INFO` (0x2114000) gives a clean prelinked kernelcache: `kernel.base.raw`.
+
+With those, `family_port` now: synthesizes **all** families (watchdog included), strips the J96 A8
+same-name drivers (AGXG4P, BCMWLANCore, BasebandN61, CS42L81, PMGR, T7000 CLPC/SOCTuner/SmartIO), runs
+`kc_expand` to grow the kernelcache, and **rewrites code** — ApplePMGR 547 functions, SOCTuner 19,
+PMGR 6, all with 0 failures.
+
+**Current blocker (step 2, per-class vtable surgery):**
+`AppleS5L8960XCLPC: AppleCLPCSampler` — base-class vtable slots map 12→13 as (16→17) and (17→18), where
+the 12 class has real implementations but the 13 base has those slots pure-virtual. The engine asks for a
+`GRAFTS`/slot decision. Resolve by checking whether this is a clean slot shift (fix via the base class's
+`NEW_SLOTS`/`KEPT_VSLOTS` mapping) or a genuinely new 13 method needing a grafted implementation. This is
+the first of the per-class facts the build will surface one at a time (next ones appear after it); each
+wants slot-function comparison and, ultimately, device validation.
+
+### Build command (offline, no device)
+```
+REFRACT_PORT=patches.shared.impl.carry.native13_n53 python3 -m patches.lib.epitaxy.classes.family_port \
+  --input ipsw/cache/derived/firmware/j96-17H35/kernel.base.raw --out <outdir>
+```

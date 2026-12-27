@@ -47,9 +47,25 @@ ORDER = [
 # J72 it does not ride inside the PMU family and J72's virtual AppleARMWatchDogTimer is dropped.
 FAMILIES = {k: v for k, v in FAMILIES.items() if k != "com.apple.driver.AppleD2089PMU"}  # noqa: F405
 FAMILIES["com.apple.driver.AppleD2045PMU"] = dict(
-    members=["com.apple.driver.AppleD2045PMU"], rename_classes=[], rename_bundles={}, depends={}, suffix="A7",
+    # The virtual AppleARMWatchDogTimer (base of AppleD2045PMUWatchDogTimer) must be a family member so it
+    # is synthesized and provides the base vtable; base class first.
+    members=["com.apple.driver.AppleARMWatchDogTimer", "com.apple.driver.AppleD2045PMU"],
+    rename_classes=[], rename_bundles={}, depends={}, suffix="A7",
 )
-VIRTUAL = {}
+VIRTUAL = {
+    # AppleD2045PMU contains AppleD2045PMUWatchDogTimer : AppleARMWatchDogTimer, and AppleARMWatchDogTimer
+    # (size 0x500, super IOWatchDogTimer) is NOT a class in the J96 13.7 base kernel. Synthesize it as a
+    # virtual kext carved from the iphone6 12.5.8 kernel, exactly as J72 does for the iPad. Range derived
+    # from the 5s kernel: lo = the class's first own vtable-slot function, hi = the first neighbour-class
+    # (AppleARMPWM) function after its metaclass constructor; span 0x1430 (J72's is 0x1438). f7 (slot 7)
+    # and the metaclass ctor both fall inside, no neighbour functions intrude. parent = owning 12 bundle.
+    "com.apple.driver.AppleARMWatchDogTimer": dict(
+        parent="com.apple.driver.AppleARMPlatform",
+        lo=0xfffffff007d52188, hi=0xfffffff007d535b8,
+        note="iphone6 AppleARMWatchDogTimer (0x500); AppleD2045PMUWatchDogTimer inherits it. Range = ctor "
+             "to last own metaclass fn; AppleARMPWM's block starts at hi. UNVERIFIED on hardware.",
+    ),
+}
 
 # --- iphone6 pass: blank the tables keyed by absolute iOS-12 addresses (J72's are ipad4 and do not exist
 # here). Automatic inference re-discovers the real iphone6 accesses; genuinely unresolved ones surface in
