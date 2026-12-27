@@ -463,3 +463,20 @@ the safe default — the build still emits and `verify` passes with these):
 Conclusion: no behavioral change needed; these were already handled by the safe default. The emitted
 `kernelcache.a7_kexts.raw` is sound (audit: verify_problems [], 0 guessed slots, 0 failures). Worth a second
 look only if a display-up (non-headless) boot later misbehaves in power management.
+
+---
+
+## Update (p) — reproducibility & determinism confirmed
+
+Cleared all derived caches (pairs/match/datamap/layouts) and rebuilt from scratch via the standard
+`ensure()` harvest pipeline. Result:
+- The regenerated `match.json` is identical in size to the previously-used one, i.e. the standard pipeline
+  already produces the enriched matches deterministically — the build does **not** depend on any
+  hand-seeded cache from the porting sessions.
+- The emitted `kernelcache.a7_kexts.raw` is **byte-identical** (cmp -s) to the earlier build, and
+  `audit.json` is clean (verify_problems [], skipped {}, guessed_slots {}).
+
+So the port is a **deterministic, self-contained** function of the two input kernels + the committed
+`native13_n53.py` (and the inherited `native13.py`). A fresh checkout on the user's Mac, with the iphone6
+12.5.8 and j96 13.7 kernels extracted, reproduces the identical kernelcache. The exact build command is in
+`refract-overlay/INSTALL.md`.

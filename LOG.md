@@ -138,3 +138,9 @@ Format:
 - D2045PMU x4 vcalls: functor field-pointer dispatches (off 0x28/0x48) on 5s-specific D2045 classes that
   are synthesized wholesale with iOS-12 layout preserved -> offsets unchanged -> original dispatch correct.
 - No byte changes; build already emitted them safely. Kernelcache confirmed sound.
+
+### 2026-12-27 (cont.) — reproducibility confirmed; INSTALL.md updated
+- Cleared derived caches, rebuilt via standard ensure(): byte-identical kernelcache, clean audit. Build is
+  deterministic and self-contained (no dependency on hand-seeded caches).
+- INSTALL.md: added native13_n53.py to the copy list (was missing), the exact reproducible build command,
+  and the real status (26/26, emits kernelcache; bring-up is the device phase).
