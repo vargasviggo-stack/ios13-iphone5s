@@ -77,3 +77,9 @@ Format:
 - Blocker A: AGXG3 needs ~34 LOAD_SEEDS (per-site data-flow). Blocker B: virtual watchdog vtable slot
   count 178 vs 182 (base IOWatchDogTimer reconciliation; device-critical). Both need hardware validation.
 - Full status + resume path in KERNEL-PORT.md.
+
+## 2026-12-27 (f) — watchdog root cause: abstract virtual base
+- Fixed VIRTUAL lo to the C++ constructor (0x7d52158); this stops the vtable mis-resolving to AppleARMPWM.
+- Revealed the real blocker: AppleARMWatchDogTimer is abstract (null alloc), so the engine's virtual-class
+  path (vtable via alloc->ctor) can't bind its vtable. J96 ships AppleS5L8960XWatchDogTimer (flattened) but
+  not AppleARMWatchDogTimer. Engine/design-level fix needed. Full chain in KERNEL-PORT.md.

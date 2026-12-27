@@ -213,3 +213,29 @@ null. Fixing it means teaching the fixup decoder this stride case so both detect
 agree on 179 — engine-level, device-critical work (a wrong vtable length or a wrong slot panics on boot),
 and the right place to do it is with the 5s in the loop. It is the sole gate to emitting a first
 (headless, GPU-deferred) kernelcache.
+
+## Update 2026-12-27 (g) — watchdog fully root-caused: abstract virtual base
+
+Correcting (f): the earlier "true count 179" was a mis-read (vtables have a 2-word header, so
+slot_targets[i] = word at vt+16+i*8). The real primary count is **177** and `reg.info12` is right.
+
+Full chain, now understood end to end:
+- The build's 182 came from `classes()`/`_derived_of` resolving AppleARMWatchDogTimer's **class vtable to
+  the adjacent AppleARMPWM** (0x7410e30, 181 slots) instead of 0x7410810 (177). Cause: my `VIRTUAL` `lo`
+  (0x7d52188) was the first instance-slot function and **excluded the C++ constructor** (0x7d52158, which
+  stores the class vtable at 0x7d52164). Fixed `lo` to the constructor (0x7d52158); the metaclass now
+  resolves correctly (0x7410db0) and 0x7410810/177 is in scope.
+- New, deeper blocker revealed: **AppleARMWatchDogTimer is an abstract class** — its metaclass `alloc`
+  slot is a null stub (`mov x0,#0; ret` at 0x7d5219c). `class_vtable_of` finds a class vtable by tracing
+  `alloc → ctor → vtable store`; for an abstract class alloc is null, so it returns None and the engine
+  treats the class as having no vtable. That makes `AppleD2045PMUWatchDogTimer`'s base lookup fail again
+  (the original "base AppleARMWatchDogTimer has no vtable in the new kernel").
+- Context: J96 13.7 ships `AppleS5L8960XWatchDogTimer` (176 slots, flattened to inherit `IOWatchDogTimer`
+  directly) and `IOWatchDogTimer` (169), but **not** `AppleARMWatchDogTimer`.
+
+So the watchdog blocker is: refract's virtual-class path binds a class vtable via the metaclass `alloc`,
+which is null for an abstract class, so it cannot give an abstract virtual base (AppleARMWatchDogTimer) its
+real vtable (0x7410810). Options to explore next (engine/design-level, best validated on device): teach
+the resolver to fall back to the constructor's vtable store when alloc is null; or model the 5s PMU
+watchdog against the 13 `AppleS5L8960XWatchDogTimer` hierarchy that J96 already ships. This remains the
+sole gate to emitting a first (headless, GPU-deferred) kernelcache.
