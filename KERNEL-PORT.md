@@ -190,3 +190,26 @@ Proven: match → infer (19/20) → synthesize all families → `kc_expand` → 
 - **AGX GPU LOAD_SEEDS** (~34 sites) — deferred; needed only for GPU/graphics.
 Both are genuinely easier to close with the 5s in the loop (boot/panic feedback), which is why the next
 move is device bring-up prep on the Mac even though a bootable kernelcache is not emitted yet.
+
+## Update 2026-12-27 (f) — watchdog slot count: threaded-rebase decode edge case (true count 179)
+
+Read the raw vtable words (not the decoded targets) at the tail of AppleARMWatchDogTimer's 12 vtable:
+```
+slot 176: raw=0x0017fff007d5317c   -> fn 0xfffffff007d5317c
+slot 177: raw=0x0017fff007d5311c   -> fn 0xfffffff007d5311c   (real)
+slot 178: raw=0x0047fff007d5314c   -> fn 0xfffffff007d5314c   (real; note the 0x0047 high bits)
+slot 179: raw=0x0000000000000000   -> NULL (terminator)
+slot 180: 0x0 ; slot 181: 0x0 ; slot 182: next class (0x..d52154)
+```
+The 5s is A7 (no PAC); the high 16 bits are iOS-12 threaded-rebase "next" deltas (0x0017, 0x0047 = stride
+to the next fixup), not auth. So slots 177 and 178 are **real functions** and the true primary vtable is
+**179 slots** (0..178). But the two engine detectors disagree on this threaded-rebase tail:
+`reg.info12["n"] = 177` (stops two early, at the unusual 0x0047 stride on slot 178) and the derived /
+`scan_vtables` count = 181 (reads two past the null). Neither equals 179.
+
+So the `_n13` mismatch (178 vs 182) traces to a **chained-fixup/threaded-rebase decode edge case** on this
+one vtable, not to the port config. `data.slot_targets` also mis-decodes slot 178's 0x0047-stride word as
+null. Fixing it means teaching the fixup decoder this stride case so both detectors (and `slot_targets`)
+agree on 179 — engine-level, device-critical work (a wrong vtable length or a wrong slot panics on boot),
+and the right place to do it is with the 5s in the loop. It is the sole gate to emitting a first
+(headless, GPU-deferred) kernelcache.
