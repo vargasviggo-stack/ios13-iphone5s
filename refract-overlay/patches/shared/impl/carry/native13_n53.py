@@ -115,3 +115,11 @@ CODE_EDITS = {
         0xfffffff007ffaa98: (0x72b80508, 0x72b80608),
     },
 }
+
+# GPU stack deferred for the first (headless) build. The AGX G3 drivers need ~34 LOAD_SEEDS (per-site
+# base-pointer type data-flow), the heaviest remaining reverse-engineering. Dropping them (with H6ADBE0,
+# the display back-end, already deferred) lets family_port complete a kernelcache for the core + PMU +
+# display-panel + audio + WLAN + baseband set, so the pipeline produces a real output artifact. GPU accel
+# and on-screen graphics are a dedicated later task; first boot is expected to be headless / serial.
+_GPU_DEFER = {"com.apple.AGXG3", "com.apple.AGXFirmwareKextG3", "com.apple.iokit.IOAcceleratorFamily"}
+ORDER = [b for b in ORDER if b not in _GPU_DEFER]

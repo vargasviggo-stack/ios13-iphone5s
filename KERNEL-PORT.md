@@ -130,3 +130,32 @@ wants slot-function comparison and, ultimately, device validation.
 REFRACT_PORT=patches.shared.impl.carry.native13_n53 python3 -m patches.lib.epitaxy.classes.family_port \
   --input ipsw/cache/derived/firmware/j96-17H35/kernel.base.raw --out <outdir>
 ```
+
+## Update 2026-12-27 (d) — offline build: all non-GPU drivers rewrite; two concrete blockers remain
+
+The build (`family_port`) now, with the derivations above (CTOR12, PURE12, virtual watchdog, trimmed base):
+synthesizes the families, strips the J96 A8 originals, runs `kc_expand`, and **rewrites the code of every
+non-GPU driver with 0 failures** (pmgr, CLPC, SmartIO, D2045 PMU, SamsungMIPIDSI, PinotLCD,
+ChestnutDisplayPMU, CS42L67, VXE380, the BCM WLAN stack, BasebandN51). WLAN CODE_EDITS verified. It then
+stops at a final consistency check. Two concrete blockers remain, both needing on-device validation:
+
+1. **GPU (AGX G3) — ~34 LOAD_SEEDS.** `com.apple.AGXG3` has ~34 memory accesses where a struct field
+   shifted 12→13 (by 0, 72 or 152 bytes depending on the class: AGXAccelerator / AGXAcceleratorG3_B0 /
+   AGXEventMachine / AGXFamilyAccelerator / AGXGLContext) and the engine can't infer the base-pointer type
+   at the site. Each needs a `LOAD_SEEDS` entry from per-site data-flow analysis — the heaviest remaining
+   RE. Deferred for a first headless build (`_GPU_DEFER` in the config, with H6ADBE0).
+
+2. **Virtual watchdog vtable slot count.** `_check_slot_maps` reports `AppleARMWatchDogTimer` (and its
+   subclass `AppleD2045PMUWatchDogTimer`) as 13-slot-count 178 on the rewrite side vs 182 on the build
+   side — a 4-slot disagreement in the synthesized watchdog's base chain. The J96 13.7 kernel DOES contain
+   the base `IOWatchDogTimer` (rewrite-side 169 slots; `IOService` 168), but not `AppleARMWatchDogTimer`.
+   The 4-slot gap is a base-vtable reconciliation for the virtual class that must be exact (a wrong slot
+   map crashes on device — the check exists precisely to prevent that). Resolve by reconciling
+   `IOWatchDogTimer`'s 12→13 vtable (likely a `KEPT_VSLOTS`/base-count entry), verified against the device.
+
+### Honest status
+The offline pipeline is proven end-to-end up to final vtable accounting: match → infer → synthesize →
+expand → rewrite. The remaining two items are the genuine deep tail (GPU data-flow + device-critical vtable
+reconciliation) that the refract author did per-device over many build/boot iterations, and they want the
+5s in the loop. Everything derived so far (CTOR12, PURE12, watchdog range, base trim, WLAN edits) is
+committed and reproducible with the build command above. Never run `llb dfu` on A7; keep stock iOS 12.

@@ -71,3 +71,9 @@ Format:
 - Build now rewrites pmgr/CLPC/PMU/audio/wlan/baseband with 0 failures and reaches com.apple.AGXG3 (GPU),
   which needs ~34 LOAD_SEEDS (per-site base-type data-flow). GPU is the heaviest driver; next decision is
   whether to defer the AGX stack to get a complete headless kernelcache first.
+
+## 2026-12-27 (e) — all non-GPU drivers rewrite; two documented blockers
+- With GPU deferred, build rewrites every other driver with 0 failures, stops at _check_slot_maps.
+- Blocker A: AGXG3 needs ~34 LOAD_SEEDS (per-site data-flow). Blocker B: virtual watchdog vtable slot
+  count 178 vs 182 (base IOWatchDogTimer reconciliation; device-critical). Both need hardware validation.
+- Full status + resume path in KERNEL-PORT.md.
