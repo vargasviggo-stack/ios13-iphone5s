@@ -1,30 +1,33 @@
 # iOS 13.7 → iPhone 5s (n53)
 
-Notas y bitácora de un intento de portar iPadOS/iOS 13.7 al iPhone 5s (`iPhone6,2`, board `n53ap`, A7)
-usando el framework **[refract](https://github.com/CelestialSayuki/refract)** (GPL-3.0, de CelestialSayuki),
-que ya tiene verificado el iPad Air (j72), un A7 casi gemelo.
+Notes and build log for porting iOS 13.7 to the iPhone 5s (`iPhone6,2`, board `n53ap`, A7)
+with the **[refract](https://github.com/CelestialSayuki/refract)** framework (GPL-3.0, by CelestialSayuki),
+which already has a verified A7 device: the iPad Air (j72), a near-twin of the 5s.
 
-Proyecto de hobby sobre un equipo propio. El arranque es siempre *tethered*. Y totalmente vibecoded.
+Hobby project on hardware the author owns. Boot is always *tethered*. And fully vibecoded.
 
-## Estado
+## Status
 
-Fase de planificación. Nada compilado ni probado en el teléfono todavía.
+Planning stage. Nothing compiled or tested on a phone yet.
 
-- `TRASPASO-n53-v2.md` — plan técnico: qué reutiliza refract, qué drivers hay que portar, qué IPSW hacen falta.
-- `bitacora.md` — registro de cada intento (build, fallo, cambio).
+- `PORTING-NOTES.md` — technical plan: what refract reuses, which drivers must be ported, which IPSWs are needed.
+- `LOG.md` — a log of each attempt (build, failure, change).
+- `refract-overlay/` — the new n53 files to drop into a refract checkout.
 
-## Bloqueo actual
+## Prerequisite: Activation Lock
 
-El equipo está con **Bloqueo de Activación (Activation Lock)**. Antes de cualquier trabajo con iOS 13 hay que
-resolverlo por la vía oficial de Apple (prueba de compra en el Soporte de Apple, recuperación de cuenta en
-iforgot.apple.com). El port no evita ese candado.
+A ported OS does not get a device past Activation Lock. Any device that is iCloud / Activation-Locked
+must first be cleared through **Apple's official process** — proof of purchase via Apple Support, or
+account recovery at iforgot.apple.com. **This project does not bypass Activation Lock and will not add a
+feature to do so.** Once a device is cleared and signed out of iCloud, refract's normal activation
+(already working on the iPad Air) handles the rest.
 
-## Qué NO va en este repo
+## What never goes in this repo
 
-Nada que identifique al equipo o a su dueño: **IMEI, número de serie, ECID, el IM4M/APTicket, ni los archivos
-de activación** (`activation_record.plist`, `IC-Info.sisv`, etc.). Esos se guardan solo fuera de aquí.
+Nothing that identifies a device or its owner: **IMEI, serial number, ECID, the IM4M/APTicket, or any
+activation files** (`activation_record.plist`, `IC-Info.sisv`, etc.). Those stay off any repo.
 
-## Licencia
+## License
 
-Documentación bajo la licencia que elija el autor del repo. El trabajo de código derivado de refract queda
-sujeto a GPL-3.0. Este repo no contiene firmware de Apple.
+Documentation under the repo author's chosen license. Code derived from refract is GPL-3.0.
+This repo contains no Apple firmware.
