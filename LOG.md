@@ -62,3 +62,12 @@ Format:
 - Trimmed a stray trailing Mach-O from the J96 base kernel so kc_expand's preconditions pass (kernel.base.raw).
 - family_port now synthesizes all families, strips A8 originals, expands the KC and rewrites code (0 failures so far).
 - Next concrete fact: AppleCLPCSampler vtable slots (16->17, 17->18) need a GRAFTS/slot decision. See KERNEL-PORT.md.
+
+## 2026-12-27 (d) — PURE12 + WLAN CODE_EDITS derived; build reaches the GPU driver
+- Derived iphone6 PURE12 = 0xfffffff007c0340c (confirmed: __cxa_pure_virtual panic stub; ipad4 - 0x4000,
+  same delta as CTOR12). This cleared the AppleCLPCSampler false-positive and the whole vtable-surgery stage.
+- Re-derived CODE_EDITS for the 5s: dropped J72's DPTX entry (5s uses SamsungMIPIDSI), re-found the 14
+  AppleBCMWLANCoreLegacy apple80211req ioctl-length sites at iphone6 addresses (same count/pattern as J72).
+- Build now rewrites pmgr/CLPC/PMU/audio/wlan/baseband with 0 failures and reaches com.apple.AGXG3 (GPU),
+  which needs ~34 LOAD_SEEDS (per-site base-type data-flow). GPU is the heaviest driver; next decision is
+  whether to defer the AGX stack to get a complete headless kernelcache first.

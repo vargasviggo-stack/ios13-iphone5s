@@ -21,6 +21,7 @@ NAME = "n53-ios13"
 K12_PATH = "n53-16H88/kernel.raw"               # iphone6 12.5.8 (J72 is ipad4)
 PERSONALITY_SOURCE = "n53-16H88/kernel.raw"     # touch SPIC1F57 parameters come from the 5s kernel
 CTOR12 = 0xfffffff007bd8aac                     # iphone6 OSMetaClass ctor (matched to CTOR13)
+PURE12 = 0xfffffff007c0340c                     # iphone6 __cxa_pure_virtual stub (ipad4 0x7c0740c - 0x4000)
 # K13_PATH stays J96 13.7
 
 # The A7 kexts to transplant, iphone6 driver set. Base classes first (families kept contiguous).
@@ -90,3 +91,27 @@ ACCEPTED = {}
 # site-seeds (J72 pinned ADBE0 receivers to IOSurface). Drop it from the transplant so the rest of the
 # pipeline advances; display back-end bring-up is a dedicated later task (see KERNEL-PORT.md).
 ORDER = [b for b in ORDER if b != "com.apple.driver.AppleH6ADBE0"]
+
+# CODE_EDITS re-derived for iphone6. J72's AppleSamsungDPTX entry is dropped (the 5s uses SamsungMIPIDSI,
+# not DPTX). The AppleBCMWLANCoreLegacy entry is kept and re-derived: iOS 13's apple80211req grew from
+# 0x28 to 0x30 and the length is encoded in the ioctl command number, so every movk that builds a command
+# (#0x8028 -> #0x8030, i.e. instruction word + 0x100) must be bumped, or the driver rejects every request
+# (Wi-Fi gets no MAC and scans nothing). Found the same 14 sites as J72, at the 5s kernel's addresses.
+CODE_EDITS = {
+    "com.apple.driver.AppleBCMWLANCoreLegacy": {
+        0xfffffff007ff97d4: (0x72b00508, 0x72b00608),
+        0xfffffff007ff97e4: (0x72b80508, 0x72b80608),
+        0xfffffff007ff9960: (0x72b80508, 0x72b80608),
+        0xfffffff007ff9a1c: (0x72b00508, 0x72b00608),
+        0xfffffff007ff9a2c: (0x72b80508, 0x72b80608),
+        0xfffffff007ff9a88: (0x72b00508, 0x72b00608),
+        0xfffffff007ff9a98: (0x72b80508, 0x72b80608),
+        0xfffffff007ff9e24: (0x72b0050a, 0x72b0060a),
+        0xfffffff007ff9ea8: (0x72b0050b, 0x72b0060b),
+        0xfffffff007ff9ef4: (0x72b0050b, 0x72b0060b),
+        0xfffffff007ffa0b8: (0x72b00508, 0x72b00608),
+        0xfffffff007ffa0c8: (0x72b80508, 0x72b80608),
+        0xfffffff007ffaa88: (0x72b00508, 0x72b00608),
+        0xfffffff007ffaa98: (0x72b80508, 0x72b80608),
+    },
+}
