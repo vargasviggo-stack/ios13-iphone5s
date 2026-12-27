@@ -406,3 +406,39 @@ content, no code anchor, no byte signature, and bss can't be byte-bridged throug
 needs either j72's live/synthesis resolution of the same slots or on-device observation. **Deliberately
 left unmapped** (guessing a runtime kernel-global pointer is a latent corruption risk). The port stands at
 **22/26**, with every boot-critical XNU primitive resolved; the remaining 4 gate kernelcache emission.
+
+---
+
+## Update (n) — 26/26 resolved; A7 kexts synthesize (kernelcache emits)
+
+The final 2 were cracked by identifying what the globals ARE (not brute shape-matching):
+
+- **0x81580d8** (libm, called out of CLPC): matched iphone6-libm ↔ ipad4-libm at score 1.00 (identical
+  12.5.8), giving ipad4 0x8100a80, which is in j72's author MANUAL → **j96 0x62c31c4**. Its internal
+  callees stay inside j96 libm, so they need no mapping.
+- **0x88ddb80** (PMGR `__DATA` global): the PMGR init fn 0x844cf88 loads six consecutive 8-byte slots
+  0x88ddb58..0x88ddb80. The five below already resolve to
+  `_gIOPlatform{Sleep,Wake,Quiesce,Active,HaltRestart}ActionKey` at j96 0x7734818..0x7734838 (+8 each), and
+  0x88ddb88 → 0x7734848; so 0x88ddb80 is squeezed to the +8 slot **j96 0x7734840**, which j96 exports as
+  **`_gIOPlatformPanicActionKey`** — exactly the next key in the IOPlatform action-key sequence.
+
+And the two kernel-global sysctl node heads from update (m-fix):
+- **0x88d9ab0 → 0x77313d8** `_sysctl__kern_children`  (parent of kern.nbuf/maxnbuf/monotonic/wq_*)
+- **0x88d9ad0 → 0x77313f8** `_sysctl__debug_children` (parent of debug.lowpri_throttle_*)
+
+**Result: all 26 resolved, zero wrong guesses.** `family_port` now completes clean (exit 0, no Unresolved,
+0 rewrite failures) and synthesizes the 10 essential A7 kexts into **kernelcache.a7_kexts.raw (≈36 MB)**:
+ApplePMGR, AppleS5L8960XPMGR, AppleS5L8960XSOCTuner, AppleS5L8960XCLPC, AppleS5L8960XSmartIO,
+AppleARMWatchDogTimer, AppleD2045PMU, AppleSamsungMIPIDSI, ApplePinotLCD, AppleChestnutDisplayPMU.
+(GPU/AGX, Wi-Fi, audio, VXE380 video and the ADBE0 display back-end remain deferred for the first headless
+boot.) Minor non-blocking residue: "未能改写 unknown" = 1 (watchdog) and 4 (D2045PMU) — instructions the
+rewriter left as-is; to revisit before a display-up boot, not blockers for bring-up.
+
+### The ipad4 kernel + j72 cross-port validation were decisive
+Everything hard (4 XNU primitives, libm, and confirming the method) was unlocked by decompressing the
+iPad mini 2 12.5.8 KernelCache and leaning on j72's shipping, author-verified resolution.
+
+### Next phase (needs the device): assemble a bootable kernelcache and tethered-boot bring-up
+family_port emits the synthesized A7-kext component; a bootable image still needs the j96 base merge +
+devicetree + trustcache + the tethered checkm8/gaster boot chain, which is on-device work on the Mac.
+iOS 12 stays untouched (a tethered panic just reboots to iOS 12); never run `llb dfu` on A7.

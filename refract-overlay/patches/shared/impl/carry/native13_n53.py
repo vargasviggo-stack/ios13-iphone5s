@@ -123,6 +123,18 @@ MANUAL = {
     0xfffffff00774bfc0: 0xfffffff0071edd50,   # bounds-checked table lookup; ipad4 0x774ffc0 -> j96 (j72 MANUAL)
     0xfffffff0077524e0: 0xfffffff0071f2704,   # spinlock (mrs tpidr_el1; ldaxr/stxr); ipad4 0x77564e0 -> j96 (j72 MANUAL)
     0xfffffff007cc5a28: 0xfffffff00767097c,   # constructor storing vtable 0x73ef858; ipad4 0x7cc9a28 -> j96 (j72 MANUAL)
+    # sysctl_oid_list node heads (oid_parent of the transplanted drivers' sysctl OIDs). Identified by the
+    # OID child names and j96's exported symbols; matches j72's identical layout (kern at +ab0, debug at +ad0).
+    0xfffffff0088d9ab0: 0xfffffff0077313d8,   # _sysctl__kern_children  (parent of kern.nbuf, kern.maxnbuf, kern.monotonic, kern.wq_*)
+    0xfffffff0088d9ad0: 0xfffffff0077313f8,   # _sysctl__debug_children (parent of debug.lowpri_throttle_*)
+    # libm routine called out of AppleS5L8960XCLPC; iphone6-libm == ipad4-libm 0x8100a80 (score 1.00),
+    # and j72's author MANUAL maps that to j96. Its callees are internal to j96 libm (no mapping needed).
+    0xfffffff0081580d8: 0xfffffff0062c31c4,   # com.apple.kec.Libm routine; ipad4 0x8100a80 -> j96 (j72 MANUAL)
+    # gIOPlatform*ActionKey global in the PMGR platform-action table (6 consecutive 8-byte slots loaded at
+    # 0x844cfd0..0x844d034). The 5 neighbours resolved to _gIOPlatform{Sleep,Wake,Quiesce,Active,HaltRestart}
+    # ActionKey at j96 0x7734818..0x7734838 (+8 each), and 0x88ddb88 -> 0x7734848; so 0x88ddb80 is squeezed to
+    # the +8 slot 0x7734840, which j96 exports as _gIOPlatformPanicActionKey (the next key in the sequence).
+    0xfffffff0088ddb80: 0xfffffff007734840,   # _gIOPlatformPanicActionKey
 }
 SETTLED = {}
 SETTLED_FIELDS = {}

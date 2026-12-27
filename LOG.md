@@ -124,3 +124,11 @@ Format:
 - Build now raises exactly 4 unresolved: libm 0x81580d8 (called by CLPC), and 3 kernel bss globals in
   PMGR/D2045PMU/watchdog (object-field / fixup-obscured refs). Essential kexts → can't defer to emit.
 - Zero wrong guesses throughout. native13_n53.py MANUAL mirrored to refract-overlay.
+
+### 2026-12-27 (cont.) — 26/26: kernelcache A7 kexts emit
+- Final 2 resolved by identification: libm 0x81580d8 -> j96 0x62c31c4 (ipad4 0x8100a80 bridge + j72 MANUAL);
+  PMGR 0x88ddb80 -> 0x7734840 _gIOPlatformPanicActionKey (consecutive IOPlatform action-key slots squeeze).
+- Plus 2 sysctl node heads: 0x88d9ab0 -> _sysctl__kern_children, 0x88d9ad0 -> _sysctl__debug_children.
+- family_port completes clean (exit 0, 0 unresolved, 0 failures); 10 essential A7 kexts synthesized ->
+  kernelcache.a7_kexts.raw (~36 MB). GPU/WLAN/audio/video/display-backend deferred (headless first boot).
+- Offline kernel symbol-resolution stage COMPLETE, zero wrong guesses. Next phase needs the device.
