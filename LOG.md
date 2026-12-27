@@ -106,3 +106,11 @@ Format:
 - Verified remaining 10 have WRONG brute-force candidates (diverged/ambiguous); not guessed. They are XNU
   core primitives (locks, interrupt mask, CLPC float) + dependent globals/vtables. Characterised in
   KERNEL-PORT.md for the next session (XNU-source cross-reference is the likely path).
+
+## 2026-12-27 (k) — 12->13 matching 26 -> 9 (17 resolved)
+- Seeded the Matcher with the 16 anchors and re-propagated: positional squeeze resolved 0x7ad1e78 ->
+  0x74e1c70 (adjacent to anchor 0x7ad1ff8). 17/26 now in MANUAL.
+- Remaining 9: six diverged XNU-core/driver functions (spinlock 0x77524e0, interrupt-mask 0x774ba0c,
+  CLPC float 0x81580d8, table-lookup 0x774bfc0, thunk 0x7603ad8, ctor 0x7cc5a28) + three BSS globals
+  (0x88d9ab0, 0x88d9ad0, 0x88ddb80, all zero-init __DATA, matched by usage). Exhausted automated structural
+  levers; these need XNU-source cross-reference / usage analysis. Not guessed.

@@ -113,6 +113,7 @@ MANUAL = {
     0xfffffff0083e2b74: 0xfffffff00650a46c,   # same thunk family, flag w2=#0x10 -> the w2=#0x10 member of the 13 run
     0xfffffff00843b4c0: 0xfffffff00764f084,   # pure tail-call `b 0x7ca205c`; 0x7ca205c maps to 0x764f084, so call it directly
     0xfffffff007cc5a44: 0xfffffff0075b8704,   # `mov x8,#-1; str x8,[x0]; ret` - a pure setter, byte-identical to 192 twins in 13; any is equivalent
+    0xfffffff007ad1e78: 0xfffffff0074e1c70,   # positional squeeze off anchor 0x7ad1ff8->0x74e1df8 (adjacent), skeleton 0.74
 }
 SETTLED = {}
 SETTLED_FIELDS = {}
