@@ -303,3 +303,33 @@ are recorded here for the next focused session.
 Everything up to this point is solid: watchdog solved, all kept drivers rewrite 0-unknown, kc.expand.raw
 builds. The port is one well-defined matching stage away from a first (headless, GPU/Wi-Fi/audio-deferred)
 kernelcache.
+
+## Update 2026-12-27 (k) — 12->13 matching: 26 -> 10 resolved; remaining 10 characterised
+
+Resolved 16 of the 26 and added them to MANUAL (integer 12->13 keys):
+- 12 from the whole-kernel Matcher's own pairings (score 0.63-1.00; unique-skeleton, unique-string-set,
+  call-position, source-order-squeeze evidence).
+- 4 by hand from structure: two callback thunks matched by their flag immediate (w2=#1 -> 0x650a434,
+  w2=#0x10 -> 0x650a46c), a pure tail-call thunk mapped to its target (0x843b4c0 -> 0x764f084), and a
+  pure `*x0=-1` setter mapped to one of its 192 byte-identical twins (0x7cc5a44 -> 0x75b8704).
+
+The remaining **10 are genuinely hard** and brute-force candidates were shown to be WRONG, so none were
+added (a wrong 12->13 pair is a latent kernel bug). Characterisation for the next session:
+- 0x77524e0 — spin/preemption lock (mrs tpidr_el1; ldaxr/stxr). Best shape score 0.40: the atomic
+  sequence/registers changed 12->13. These are XNU core primitives and are matchable against open-source
+  XNU for 12.5.8 vs 13.7.
+- 0x774ba0c — large (147-insn) interrupt-masking routine (mrs daif; saves x19-x28). Score 0.40, diverged.
+- 0x81580d8 — AppleS5L8960XCLPC float scaler with constant 0x443a5da9. Score 0.26; the constant/scaling
+  changed in 13.
+- 0x774bfc0 — bounds-checked table lookup over global 0x88bc778 (-> 13 0x77163d0). Restructured in 13
+  (tail-calls a helper); candidates diverge.
+- 0x7cc5a28 — a constructor that stores vtable 0x73ef858; that vtable has no 13 data-pair yet, so the
+  constructor can't be pinned until the vtable/class is resolved.
+- 0x7603ad8 — guarded thunk (`cbz x0; b 0x75fe2b0; mov w0,#4`); its tail target 0x75fe2b0 is itself
+  unresolved (cascade).
+- 0x88ddb80 — a global in __DATA bss (not file-backed); needs data/global resolution.
+- 0x7ad1e78, 0x88d9ab0, 0x88d9ad0 — global data objects (referenced as object+0x50/+0x118); no data-pair.
+
+Net: the port is at 16/26 of the final symbol-resolution stage. All code rewrites clean; kc.expand.raw
+builds. The last 10 need either XNU-source cross-referencing (for the core locks/interrupt/float) and
+dependent-global resolution, or refract harvest tuning — deliberately not guessed.

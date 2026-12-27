@@ -100,3 +100,9 @@ Format:
   strong pairings (unique skeleton / unique string set / call-position / source-order squeeze, score 0.63-1.0)
   into MANUAL as integer 12->13 keys. 12 addresses resolved; 14 remain (tiny identical leaf functions,
   a consecutive run, and 3 global data objects).
+
+## 2026-12-27 (j) — 12->13 matching 26 -> 10
+- Added 4 more hand-verified mappings (callback thunks by flag, pure tail-call to target, pure setter twin).
+- Verified remaining 10 have WRONG brute-force candidates (diverged/ambiguous); not guessed. They are XNU
+  core primitives (locks, interrupt mask, CLPC float) + dependent globals/vtables. Characterised in
+  KERNEL-PORT.md for the next session (XNU-source cross-reference is the likely path).
