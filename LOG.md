@@ -37,3 +37,11 @@ Format:
   the 5s-only drivers (D2045 PMU, Pinot, Chestnut, CS42L67), then an offline kernelcache build.
 - Reminder: a bootable kernel still needs device-side steps on the Mac, and a *usable* desktop still
   depends on clearing Activation Lock via Apple's official process first.
+
+## 2026-12-27 — Driver-set delta mapped; kernel-port plan documented
+- Activation Lock: cleared by the owner through Apple's official process. Fallback iOS 12 kept.
+- Listed the real iphone6 kernel kext set and mapped the 5s driver delta vs the iPad (D2045, Pinot+Chestnut,
+  CS42L67, SPIC1F57, real S5L8960XWatchDogTimer). Applied to the n53 ORDER.
+- prepare stops at per-kext inference because FAMILIES/VIRTUAL and the 12-side fact tables are still J72's
+  (ipad4). Documented the remaining loop in KERNEL-PORT.md.
+- Host confirmed: macOS Monterey + Xcode (offline build supported).
