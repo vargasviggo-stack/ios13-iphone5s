@@ -144,3 +144,14 @@ Format:
   deterministic and self-contained (no dependency on hand-seeded caches).
 - INSTALL.md: added native13_n53.py to the copy list (was missing), the exact reproducible build command,
   and the real status (26/26, emits kernelcache; bring-up is the device phase).
+
+### 2026-12-27 (cont.) — boot-set pre-extraction (offline, from public IPSWs)
+- Pulled only the needed small components via HTTP range reads of the public IPSW ZIPs (no full 3-4 GB
+  downloads): n53 DeviceTree (iPhone6,2/N53AP) from the 12.5.8 IPSW; j96 StaticTrustCache and j97
+  DeviceTree (iPad5,2/J97AP) from the 13.7 iPad IPSW.
+- Built khanhduytran0/devicetree-parse for Linux (clang -fblocks + a behavior-neutral BlocksRuntime shim +
+  a getprogname define; upstream Makefile is macOS-only) to convert the device trees to refract's .jsonc.
+- Vendored all three under refract-overlay/firmware-cache/ with a README; verified no device-specific data
+  (identity fields are syscfg refs or zero). INSTALL.md updated (copy step + open item #3 done).
+- Remaining large/device-coupled input: the j96 rootfs DMG (userland + dynamic trustcache), which is a Mac
+  build step.
