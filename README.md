@@ -8,11 +8,16 @@ Hobby project on hardware the author owns. Boot is always *tethered*. And fully 
 
 ## Status
 
-Planning stage. Nothing compiled or tested on a phone yet.
+**Kernel port done (offline).** The iphone6 12→13 symbol port resolves fully (26/26, zero guesses) and
+synthesizes the 10 essential A7 kexts into a kernelcache; the build is deterministic and reproducible from
+the committed config. Device bring-up (rootfs install + tethered boot) is the next phase and needs the
+iPhone + a Mac. See `KERNEL-PORT.md` for the method.
 
-- `PORTING-NOTES.md` — technical plan: what refract reuses, which drivers must be ported, which IPSWs are needed.
+- `n53kit.sh` — interactive menu (Legacy-iOS-Kit style) to drive the port: check prerequisites, apply the
+  overlay, build the kernelcache offline, and run the tethered bring-up stages. Run `./n53kit.sh`.
+- `KERNEL-PORT.md` — how the kernel port was done, and its verification.
 - `LOG.md` — a log of each attempt (build, failure, change).
-- `refract-overlay/` — the new n53 files to drop into a refract checkout.
+- `refract-overlay/` — the new n53 files to drop into a refract checkout (see `refract-overlay/INSTALL.md`).
 
 ## Prerequisite: Activation Lock
 
