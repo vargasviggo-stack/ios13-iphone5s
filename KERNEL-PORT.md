@@ -159,3 +159,34 @@ expand → rewrite. The remaining two items are the genuine deep tail (GPU data-
 reconciliation) that the refract author did per-device over many build/boot iterations, and they want the
 5s in the loop. Everything derived so far (CTOR12, PURE12, watchdog range, base trim, WLAN edits) is
 committed and reproducible with the build command above. Never run `llb dfu` on A7; keep stock iOS 12.
+
+## Update 2026-12-27 (e) — watchdog slot mismatch root-caused (178 is correct)
+
+Verified against the real J96 13.7 kernel via `reg.vt13`:
+- `IOService` 13 vtable = 168 slots (12 had 167, +1).
+- `IOWatchDogTimer` 13 vtable = 169 slots (12 had 168, +1; no new own methods in 13).
+- So `AppleARMWatchDogTimer` 13 must be 169 + 9 own = **178**. The rewrite side (`reg.slot_map` = 178) is
+  correct; the build side (182) over-counts by 4. `base13_n` for `IOWatchDogTimer` is confirmed 169
+  (`len(reg.vt13(...)[1])`), i.e. the base is counted right.
+
+Traced the 182 to `family_build` line 323: `_n13 = base13_n + (len(own) - base12_n)` with
+`own = slot_targets(vtable, c["slots"])`. For the *virtual* watchdog, `c["slots"]` is detected as **181**,
+while `reg.info12["AppleARMWatchDogTimer"]["n"]` is **177** (the vtable's own-slot decode; raw count to the
+first null in its chained-fixup vtable is ~179 — slots 0..178 non-null, 179..181 null). So `_n13 = 169 +
+(181 - 168) = 182` instead of `169 + (177 - 168) = 178`. Two vtable-length detectors in the engine
+disagree on this one (chained-fixup) vtable by 4.
+
+This is an engine-internal inconsistency specific to synthesizing a virtual class whose vtable uses chained
+fixups, not a config value I can simply set correctly; `_check_slot_maps` rightly refuses to emit a
+kernelcache with a wrong slot map (it would crash on device). Resolving it means reconciling the virtual
+class's `c["slots"]` with `reg.info12`'s decode — engine-level work (or a question for refract's author),
+best paired with on-device testing. It is on the critical path: the build cannot emit a kernelcache (even
+headless, GPU deferred) until this is settled.
+
+### Where this leaves the offline phase
+Proven: match → infer (19/20) → synthesize all families → `kc_expand` → rewrite every non-GPU driver
+(0 failures) → final slot-map check. Blockers to a first (headless) kernelcache:
+- **Watchdog virtual-class slot count** (above) — engine-level reconciliation.
+- **AGX GPU LOAD_SEEDS** (~34 sites) — deferred; needed only for GPU/graphics.
+Both are genuinely easier to close with the 5s in the loop (boot/panic feedback), which is why the next
+move is device bring-up prep on the Mac even though a bootable kernelcache is not emitted yet.
