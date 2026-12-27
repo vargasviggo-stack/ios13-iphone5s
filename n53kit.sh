@@ -40,25 +40,57 @@ err()  { printf '%s[fail]%s %s\n'   "$RED" "$R" "$*"; }
 info() { printf '%s[ .. ]%s %s\n'   "$CYN" "$R" "$*"; }
 pause(){ printf '\n%sPress Enter to continue…%s' "$B" "$R"; read -r _; }
 ask()  { local p="$1" d="${2:-}" a; read -r -p "$p" a; echo "${a:-$d}"; }
-confirm(){ local a; a=$(ask "$1 [y/N]: " "n"); [[ "$a" =~ ^[Yy]$ ]]; }
+confirm(){ [ "${ASSUME_YES:-0}" = 1 ] && return 0; local a; a=$(ask "$1 [y/N]: " "n"); [[ "$a" =~ ^[Yy]$ ]]; }
+ASSUME_YES=0
 
 # ----------------------------------------------------------------- refract -----
 REFRACT_DIR=""
+REFRACT_URL="https://github.com/CelestialSayuki/refract.git"
 load_config(){ [ -f "$CONFIG" ] && . "$CONFIG" || true; }
 save_config(){ printf 'REFRACT_DIR=%q\n' "$REFRACT_DIR" > "$CONFIG"; }
+default_refract(){ echo "$(cd "${OVERLAY_DIR}/.." && pwd)/refract"; }
 
-locate_refract(){
+locate_refract(){   # best-effort at startup; never fails (clone happens on demand)
     load_config
     if [ -n "${REFRACT_DIR}" ] && [ -f "${REFRACT_DIR}/refract.py" ]; then return 0; fi
-    for g in "${OVERLAY_DIR}/../refract" "${HOME}/refract" "./refract"; do
+    local g
+    for g in "$(default_refract)" "${HOME}/refract" "./refract"; do
         if [ -f "${g}/refract.py" ]; then REFRACT_DIR="$(cd "$g" && pwd)"; save_config; return 0; fi
     done
-    echo
-    warn "Couldn't find a refract checkout automatically."
-    local p; p=$(ask "Path to your refract checkout (has refract.py): ")
+    REFRACT_DIR="$(default_refract)"   # intended location; not cloned yet
+    return 0
+}
+
+ensure_refract(){   # guarantee a refract checkout, cloning it if needed
+    [ -f "${REFRACT_DIR}/refract.py" ] && return 0
+    warn "No refract checkout at: ${REFRACT_DIR}"
+    command -v git >/dev/null 2>&1 || { err "git is not installed"; return 1; }
+    if confirm "Clone refract there now?"; then
+        git clone --recursive "$REFRACT_URL" "${REFRACT_DIR}" || { err "clone failed"; return 1; }
+        REFRACT_DIR="$(cd "${REFRACT_DIR}" && pwd)"; save_config; ok "refract cloned"; return 0
+    fi
+    local p; p=$(ask "…or path to an existing refract checkout (blank to cancel): ")
+    [ -z "$p" ] && return 1
     p="${p/#\~/$HOME}"
-    if [ -f "${p}/refract.py" ]; then REFRACT_DIR="$(cd "$p" && pwd)"; save_config; ok "Saved to $CONFIG"; return 0; fi
+    [ -f "${p}/refract.py" ] && { REFRACT_DIR="$(cd "$p" && pwd)"; save_config; ok "using ${REFRACT_DIR}"; return 0; }
     err "No refract.py under '$p'."; return 1
+}
+
+# add the iPhone 5s base IPSW to refract's source list (idempotent)
+patch_ipsw_source(){
+    python3 - "${REFRACT_DIR}/ports/ipsw_sources.py" <<'PY'
+import sys, re
+p = sys.argv[1]; s = open(p).read()
+if "iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw" in s:
+    print("present"); raise SystemExit
+entry = ('    ("2026WinterFCS/fullrestores/047-28551/FB7714DB-6E9C-4750-8012-082B09341569/'
+         'iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw",\n'
+         '     "65bb7235c1c8c76c951a37c76746c3e7015fdbe9f05850e1a4705103c1f00238", 3017069797),\n')
+m = re.search(r"_FILES\s*=\s*\(\s*\n", s)
+if not m:
+    print("ERROR: _FILES tuple not found"); raise SystemExit(1)
+open(p, "w").write(s[:m.end()] + entry + s[m.end():]); print("added")
+PY
 }
 
 # --------------------------------------------------------------- banner --------
@@ -110,50 +142,50 @@ check_env(){
 }
 
 # --- 2. apply overlay -----------------------------------------------------------
-apply_overlay(){
+apply_overlay(){ _apply_overlay; pause; }
+_apply_overlay(){   # (no pause: reusable from "do everything")
     banner; echo; info "Apply the n53 overlay into ${REFRACT_DIR}"; echo
-    confirm "Copy overlay files + firmware-cache into the refract checkout?" || { warn "cancelled"; pause; return; }
+    ensure_refract || return 1
     install -D -m644 "${OVERLAY_DIR}/refract-overlay/devices/n53.py"                          "${REFRACT_DIR}/devices/n53.py"
     install -D -m644 "${OVERLAY_DIR}/refract-overlay/ports/n53.py"                            "${REFRACT_DIR}/ports/n53.py"
     install -D -m644 "${OVERLAY_DIR}/refract-overlay/patches/shared/impl/carry/native13_n53.py" "${REFRACT_DIR}/patches/shared/impl/carry/native13_n53.py"
     install -D -m644 "${OVERLAY_DIR}/refract-overlay/patches/device/n53/donor_whitelist.py"   "${REFRACT_DIR}/patches/device/n53/donor_whitelist.py"
     ok "overlay python files copied"
-    echo "    (device trees + static trust cache are not vendored; get them with menu option 3)"
-    # ipsw_sources line
-    if grep -q "iPhone_4.0_64bit_12.5.8_16H88" "${REFRACT_DIR}/ports/ipsw_sources.py"; then
-        ok "5s IPSW source already present"
-    else
-        warn "You still need to add the 5s IPSW line to ports/ipsw_sources.py."
-        echo "    See ${OVERLAY_DIR}/refract-overlay/INSTALL.md for the exact 3-line entry."
-    fi
-    pause
+    echo "    (device trees + static trust cache are not vendored; get them with option 3)"
+    case "$(patch_ipsw_source 2>&1)" in
+        *added*)   ok "5s IPSW source added to ports/ipsw_sources.py" ;;
+        *present*) ok "5s IPSW source already present" ;;
+        *)         err "could not patch ports/ipsw_sources.py — add the line by hand (see INSTALL.md)" ;;
+    esac
 }
 
 # --- 3. extract firmware components (offline, no full IPSW download) -----------
-extract_firmware(){
+extract_firmware(){ _extract_firmware; pause; }
+_extract_firmware(){
     banner; echo; info "Extract boot-set firmware components from the public IPSWs"; echo
+    ensure_refract || return 1
     echo "  Pulls only the needed entries (device trees + static trust cache) via HTTP"
     echo "  range requests — no multi-GB download — and places them in refract's cache."
     echo "  Needs: curl, a C compiler (clang / macOS Xcode), and network to Apple's CDN."
     echo "  Nothing device-specific is fetched; no firmware is stored in this repo."
     echo
-    confirm "Run the extractor now?" || { warn "cancelled"; pause; return; }
+    confirm "Run the extractor now?" || { warn "cancelled"; return 1; }
     python3 "${OVERLAY_DIR}/tools/extract_firmware.py" --refract "${REFRACT_DIR}"
-    pause
 }
 
 # --- 4. build the kernelcache (offline) ----------------------------------------
-build_kc(){
+build_kc(){ _build_kc; pause; }
+_build_kc(){
     banner; echo; info "Build the A7 kernelcache (offline symbol port + kext synthesis)"; echo
+    ensure_refract || return 1
     if [ ! -f "${REFRACT_DIR}/${J96_BASE}" ] || [ ! -f "${REFRACT_DIR}/${IPHONE6_KERNEL}" ]; then
         warn "Donor/base kernels not extracted yet."
-        echo "  refract fetches them from the IPSWs it knows about. To pre-extract:"
-        echo "    cd ${REFRACT_DIR}"
-        echo "    python3 -c 'from core import firmware; firmware.get(\"j96-17H35/kernel.raw\"); firmware.get(\"n53-16H88/kernel.raw\")'"
-        echo "  (that step downloads the IPSWs if they aren't cached — needs network + disk)."
-        confirm "Try to extract them now?" && (
+        echo "  refract downloads the two IPSWs (~6 GB total) and extracts their kernels."
+        echo "  This is the one unavoidable large download (range extraction only covers the"
+        echo "  small boot-set components, not the kernels)."
+        confirm "Download + extract the kernels now?" && (
             cd "${REFRACT_DIR}" && python3 -c 'from core import firmware; firmware.get("j96-17H35/kernel.base.raw"); firmware.get("n53-16H88/kernel.raw")'
-        ) || { warn "Skipping build until kernels are present."; pause; return; }
+        ) || { warn "Skipping build until kernels are present."; return 1; }
     fi
     echo; info "Running family_port …"; echo
     ( cd "${REFRACT_DIR}" && \
@@ -161,7 +193,7 @@ build_kc(){
         --input "${J96_BASE}" --out "${BUILD_OUT}" )
     local rc=$?
     echo
-    if [ $rc -ne 0 ]; then err "family_port exited $rc"; pause; return; fi
+    if [ $rc -ne 0 ]; then err "family_port exited $rc"; return 1; fi
     local kc="${REFRACT_DIR}/${BUILD_OUT}/kernelcache.a7_kexts.raw"
     [ -f "$kc" ] && ok "kernelcache: ${kc} ($(wc -c <"$kc") bytes)" || err "kernelcache not emitted"
     # audit summary
@@ -175,6 +207,31 @@ print("  guessed_slots  :", a.get("guessed_slots"))
 print("  members        :", len(a.get("members",a.get("member",[]))) if isinstance(a.get("members"),list) else a.get("members"))
 PY
     fi
+}
+
+# --- do everything: setup + offline build --------------------------------------
+do_everything(){
+    banner; echo
+    cat <<EOF
+${B}Do everything — one-shot setup + offline build${R}
+
+  This will, with no further prompts:
+    1) clone refract (if missing)      → ${REFRACT_DIR}
+    2) apply the n53 overlay + register the 5s IPSW
+    3) extract the boot-set firmware   (small, via range requests)
+    4) build the A7 kernelcache        ${YLW}(first run downloads ~6 GB of IPSWs)${R}
+
+  Needs: git, python3, clang/Xcode, curl, ~20 GB free disk, and network.
+  Nothing touches a device; this is all host-side.
+EOF
+    echo
+    confirm "Proceed with all of the above?" || { warn "cancelled"; pause; return; }
+    ASSUME_YES=1
+    _apply_overlay    && ok "step 2 done" || { ASSUME_YES=0; err "stopped at overlay"; pause; return; }
+    _extract_firmware || warn "firmware extraction had issues (continuing)"
+    _build_kc
+    ASSUME_YES=0
+    echo; ok "Done. If the audit above shows verify_problems [] you have a clean kernelcache."
     pause
 }
 
@@ -255,7 +312,7 @@ docs(){
     cat <<EOF
   Port status & method : ${OVERLAY_DIR}/KERNEL-PORT.md
   Install / build steps: ${OVERLAY_DIR}/refract-overlay/INSTALL.md
-  Firmware cache notes : ${OVERLAY_DIR}/refract-overlay/firmware-cache/README.md
+  Firmware extractor    : ${OVERLAY_DIR}/tools/extract_firmware.py
   Log                  : ${OVERLAY_DIR}/LOG.md
 
   Reminders:
@@ -272,6 +329,7 @@ main_menu(){
         banner
         cat <<EOF
 
+   ${B}${GRN}A${R}) ${B}Do everything${R} — setup + offline build (one shot)
    ${B}1${R}) Check environment / prerequisites
    ${B}2${R}) Apply overlay into refract      ${CYN}(offline)${R}
    ${B}3${R}) Extract firmware components     ${CYN}(offline)${R}
@@ -284,6 +342,7 @@ EOF
         local c; c=$(ask "
  select> ")
         case "$c" in
+            a|A|0) do_everything ;;
             1) check_env ;;
             2) apply_overlay ;;
             3) extract_firmware ;;
@@ -297,5 +356,15 @@ EOF
     done
 }
 
-locate_refract || { err "A refract checkout is required. Clone it and re-run."; exit 1; }
-main_menu
+# ---- entry point --------------------------------------------------------------
+locate_refract
+case "${1:-}" in
+    auto|--auto|all|--all) do_everything; main_menu ;;
+    "" )                   main_menu ;;
+    -h|--help)
+        echo "n53kit.sh — iOS 13 iPhone 5s (n53) refract helper"
+        echo "  (no args)   interactive menu"
+        echo "  auto|all    run 'Do everything' (setup + offline build), then the menu"
+        ;;
+    *) warn "unknown argument: $1"; main_menu ;;
+esac

@@ -1,0 +1,33 @@
+n53kit — iOS 13.7 on iPhone 5s (iPhone6,2) · open-and-run
+==========================================================
+
+TETHERED · EXPERIMENTAL · your stock iOS 12 is preserved (a panic reboots to iOS 12).
+
+WHAT YOU NEED (macOS)
+  - Xcode Command Line Tools  (gives git, clang, curl):   xcode-select --install
+  - Python 3                                               python3 --version
+  - ~20 GB free disk and an internet connection
+  - For the device step only: gaster, irecovery, img4, and the iPhone in DFU.
+
+RUN IT
+  1. Unzip this folder anywhere.
+  2. Double-click  n53kit.command   (or in a terminal:  bash n53kit.sh )
+     macOS may warn it's from an unidentified developer: right-click → Open,
+     or run it from the terminal with bash.
+  3. Pick  A) Do everything.
+     It clones refract, applies the n53 overlay, registers the iPhone 5s IPSW,
+     fetches the small boot-set firmware, and builds the A7 kernelcache.
+     The first build downloads ~6 GB of public IPSWs (unavoidable; that's where
+     the kernels come from). A clean result shows  verify_problems: []  and 10 kexts.
+
+WHAT IT DOES NOT DO
+  - It never writes to your iOS 12 (that stays as your backup).
+  - It never puts the phone into permanent-DFU on A7 (that bricks it); the only
+    LLB action offered is the safe "restore" that returns you to a normal iOS 12 boot.
+  - No Activation Lock / iCloud bypass. Clear Activation the official way first.
+  - It stores none of your device's identity (ECID, serial, IM4M).
+
+Device bring-up (install + tethered boot) is menu option 6 and needs the iPhone
+in DFU on a Mac. Everything before it runs host-side with no device attached.
+
+Full docs: README.md, KERNEL-PORT.md, refract-overlay/INSTALL.md
