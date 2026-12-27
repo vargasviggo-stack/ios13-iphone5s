@@ -82,8 +82,28 @@ CALL_SEEDS = {}
 LOAD_SEEDS = {}
 EXT_RET = {}
 SLOT_RET = {}
-MANUAL = {}
+# AppleD2045PMU reads an AppleD2045PMURTC object at +0xe0. That class is absent in iOS 13, so it is
+# transplanted whole; but its base AppleARMRTC grows in 13, and in the derived layout offset 0xe0 falls in
+# the +8 region ([0xdc, inf) delta +8), so 0xe0 -> 0xe8. The engine can't pin the receiver from data flow
+# because it arrives as a function argument, so pin each argument's type here (MANUAL "arg:<fn>:<n>").
+# From the ledger: fn 0x844482c arg1, fn 0x8444870 arg1, fn 0x8444ac0 arg0 all carry AppleD2045PMURTC.
+MANUAL = {
+    "com.apple.driver.AppleD2045PMU": {
+        "arg:0xfffffff00844482c:1": "AppleD2045PMURTC",
+        "arg:0xfffffff008444870:1": "AppleD2045PMURTC",
+        "arg:0xfffffff008444ac0:0": "AppleD2045PMURTC",
+    },
+}
 SETTLED = {}
+SETTLED_FIELDS = {}
+# AppleARMWatchDogTimer has one `bl _ptmf2ptf` (0x7d52b58) the engine flags as "ptmf offset not a nearby
+# immediate". It is a pointer-to-member dispatch whose (offset, flag) pair is LOADED FROM MEMORY
+# (0x7d52a98: ldp x1,x2,[x24,#-0x10]), not encoded as a code immediate, so there is nothing to rewrite at
+# this dispatch site: the bl to the _ptmf2ptf runtime helper is retargeted to its 13 address like any other
+# call, and any slot correction would live where the ptmf constant is defined, not here. Settle it.
+SETTLED_CALLS = {
+    0xfffffff007d52b58: "ptmf dispatch via _ptmf2ptf; (offset,flag) loaded from memory (ldp x1,x2,[x24,#-0x10]), no code immediate to rewrite at this site",
+}
 ACCEPTED = {}
 
 # H6ADBE0 (display back-end) deferred: iphone6 signature inference pins 6 of its functions' params to an
@@ -123,3 +143,18 @@ CODE_EDITS = {
 # and on-screen graphics are a dedicated later task; first boot is expected to be headless / serial.
 _GPU_DEFER = {"com.apple.AGXG3", "com.apple.AGXFirmwareKextG3", "com.apple.iokit.IOAcceleratorFamily"}
 ORDER = [b for b in ORDER if b not in _GPU_DEFER]
+
+# Wi-Fi / baseband deferred for the first minimal kernelcache. The HSIC Wi-Fi stack
+# (AppleBCMWLANBusInterfaceHSIC / HSICShim / HSICDevice / BCMWLANCoreLegacy) has many virtual-call sites
+# whose receiver type can't be inferred (IOUSBHostPipe / IOUSBHostIOSource slot shifts in iOS 13) - the
+# same per-site LOAD_SEEDS/receiver-seed work as the GPU. None of this is needed to boot. First boot is
+# headless/serial with no Wi-Fi or cellular; these come back a wave at a time once a kernelcache boots.
+_WLAN_DEFER = {"wlan", "com.apple.driver.AppleBasebandN51"}
+ORDER = [b for b in ORDER if b not in _WLAN_DEFER]
+FAMILIES = {k: v for k, v in FAMILIES.items() if k != "wlan"}
+
+# Audio + video codec deferred for the first minimal kernelcache - neither is needed to boot.
+# AppleCS42L67Audio has many virtual-call sites with inconsistent receiver candidate maps (the same
+# per-site receiver-seed work as the GPU / Wi-Fi). AppleVXE380 is the H.264 encoder. Both come back later.
+_PERIPH_DEFER = {"com.apple.driver.AppleCS42L67Audio", "com.apple.driver.AppleVXE380"}
+ORDER = [b for b in ORDER if b not in _PERIPH_DEFER]

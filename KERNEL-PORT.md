@@ -256,3 +256,26 @@ stack** (AppleBCMWLANBusInterfaceHSIC / HSICShim / HSICDevice / BCMWLANCoreLegac
 sites whose receiver type can't be inferred (IOUSBHostPipe / IOUSBHostIOSource slot shifts) — the same
 per-site LOAD_SEEDS/receiver-seed work as the GPU. Wi-Fi is not needed to boot, so these can be deferred
 for a first minimal/headless kernelcache (core + PMU + display-panel + audio), then added a wave at a time.
+
+## Update 2026-12-27 (i) — code rewrite 100% clean; new stage: 12->13 symbol resolution
+
+Big milestone. With Wi-Fi/baseband, audio and the video codec deferred (none needed to boot), and the
+last open-items seeded, **every kept driver rewrites with 0 unknown / 0 failures**:
+  ApplePMGR 547, AppleS5L8960XPMGR 6, SOCTuner 19, CLPC 338, SmartIO 207, AppleARMWatchDogTimer 32,
+  AppleD2045PMU 355, AppleSamsungMIPIDSI 62, ApplePinotLCD 43, AppleChestnutDisplayPMU 11 — all clean.
+kc.expand.raw (36 MB) is produced each run.
+
+How the last 5 open-items were closed (all config, no engine change):
+- AppleD2045PMU's four +0xe0 reads are on AppleD2045PMURTC, absent in 13 so transplanted whole; its base
+  AppleARMRTC grows, so 0xe0 lands in the +8 region and must become 0xe8. The receiver arrives as a
+  function argument, so it is pinned with MANUAL "arg:<fn>:<n>" -> AppleD2045PMURTC (fns 0x844482c arg1,
+  0x8444870 arg1, 0x8444ac0 arg0). The +8 shift is then applied automatically.
+- AppleARMWatchDogTimer's lone `bl _ptmf2ptf` (0x7d52b58) loads its (offset,flag) pair from memory
+  (ldp x1,x2,[x24,#-0x10]), not a code immediate, so there is nothing to rewrite at the dispatch; settled
+  via SETTLED_CALLS.
+
+New stage (current blocker): **26 iOS-12 kernel addresses have no iOS-13 equivalent** (family_build
+`Unresolved`). These are core-kernel functions and a few global objects that the transplanted driver code
+calls; refract's whole-kernel matcher (harvest -> match.json) maps the bulk automatically, and these 26 are
+the tail it couldn't pair. They are resolved by adding integer-keyed entries to MANUAL (0x<12> -> 0x<13>),
+found by symbol name across the iphone6 12 kernel and the j96 13 kernel. This is the next task.

@@ -88,3 +88,9 @@ Format:
 - Correct VIRTUAL range: lo=0x7d52158 (ctor), hi=0x7d53590 (before AppleARMPWM's ctor). Watchdog vtable now
   resolves to 0x7410810/177 and the build passes _check_slot_maps. Pure config fix.
 - Next: Wi-Fi HSIC stack virtual-call seeds (deferrable for a first headless build).
+
+## 2026-12-27 (h) — code rewrite 100% clean
+- Deferred Wi-Fi/baseband/audio/video codec; seeded last open-items (D2045PMU RTC +0xe0->0xe8 via MANUAL
+  arg-pins; watchdog ptmf via SETTLED_CALLS). All kept drivers rewrite 0 unknown / 0 failures.
+- New blocker: 26 iOS-12 kernel addresses unresolved to iOS-13 (family_build Unresolved) — map via MANUAL
+  integer keys by symbol. Next task.
