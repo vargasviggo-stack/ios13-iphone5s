@@ -4,7 +4,7 @@ Notas y bitácora de un intento de portar iPadOS/iOS 13.7 al iPhone 5s (`iPhone6
 usando el framework **[refract](https://github.com/CelestialSayuki/refract)** (GPL-3.0, de CelestialSayuki),
 que ya tiene verificado el iPad Air (j72), un A7 casi gemelo.
 
-Proyecto de hobby sobre un equipo propio. El arranque es siempre *tethered*.
+Proyecto de hobby sobre un equipo propio. El arranque es siempre *tethered*. Y totalmente vibecoded.
 
 ## Estado
 
