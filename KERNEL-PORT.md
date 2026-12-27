@@ -279,3 +279,27 @@ New stage (current blocker): **26 iOS-12 kernel addresses have no iOS-13 equival
 calls; refract's whole-kernel matcher (harvest -> match.json) maps the bulk automatically, and these 26 are
 the tail it couldn't pair. They are resolved by adding integer-keyed entries to MANUAL (0x<12> -> 0x<13>),
 found by symbol name across the iphone6 12 kernel and the j96 13 kernel. This is the next task.
+
+## Update 2026-12-27 (j) — the 26 unresolved addresses, characterised
+
+The iPhone 5s 12.5.8 kernel is **fully symbol-stripped** (0 symbols; the j96 13.7 kernel has 5006), so
+12->13 resolution can't use names — refract's harvest matcher pairs functions by call-sequence structure
+and fingerprints. For n53 it already paired 2317 functions (match.json) + 2328 (pairs.json); the 26 are the
+tail it couldn't pin. Breakdown of the 26:
+- ~3 are global DATA objects (0x7ad1e78, 0x88d9ab0, 0x88d9ad0 — referenced as object+0x50/+0x118).
+- ~23 are functions. Of all 26, only 7 have a (below-threshold) candidate in all.json; 19 have no
+  automated candidate at all.
+- The unresolved functions are almost all small, **stringless** core/utility routines (locks, atomics,
+  memory/queue helpers). Disassembly string-scan found a distinctive string for only one (0x7cc5a44 ->
+  "IOWatchDogTimer"); the rest carry no strings, so name/string matching can't identify them either.
+
+So the first kernelcache cannot be emitted yet: 19 functions have no 12->13 mapping from any source, and
+manual string-matching does not work for stringless leaf functions. This stage needs structural/call-graph
+matching — either tuning refract's harvest (seed a few anchors and let the vote cascade), or careful manual
+call-graph analysis per function. Speculative mappings are deliberately NOT added: a wrong 12->13 pair is a
+latent kernel bug, and would hide the true state. The 7 all.json candidates and the full 26-address list
+are recorded here for the next focused session.
+
+Everything up to this point is solid: watchdog solved, all kept drivers rewrite 0-unknown, kc.expand.raw
+builds. The port is one well-defined matching stage away from a first (headless, GPU/Wi-Fi/audio-deferred)
+kernelcache.
