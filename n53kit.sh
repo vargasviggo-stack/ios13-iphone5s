@@ -96,7 +96,7 @@ check_env(){
     # firmware cache
     echo
     for f in "n53-16H88/DeviceTree.jsonc" "j97-17H35/DeviceTree.jsonc" "j96-17H35/StaticTrustCache"; do
-        [ -f "${REFRACT_DIR}/ipsw/cache/derived/firmware/${f}" ] && ok "cache: ${f}" || warn "cache missing: ${f} (menu 2)"
+        [ -f "${REFRACT_DIR}/ipsw/cache/derived/firmware/${f}" ] && ok "cache: ${f}" || warn "cache missing: ${f} (menu 3: Extract firmware)"
     done
     [ -f "${REFRACT_DIR}/${J96_BASE}" ]      && ok "j96 base kernel extracted"   || warn "j96 base kernel not extracted yet (menu 3 will fetch)"
     [ -f "${REFRACT_DIR}/${IPHONE6_KERNEL}" ] && ok "iphone6 kernel extracted"    || warn "iphone6 kernel not extracted yet (menu 3 will fetch)"
@@ -118,10 +118,7 @@ apply_overlay(){
     install -D -m644 "${OVERLAY_DIR}/refract-overlay/patches/shared/impl/carry/native13_n53.py" "${REFRACT_DIR}/patches/shared/impl/carry/native13_n53.py"
     install -D -m644 "${OVERLAY_DIR}/refract-overlay/patches/device/n53/donor_whitelist.py"   "${REFRACT_DIR}/patches/device/n53/donor_whitelist.py"
     ok "overlay python files copied"
-    # firmware cache
-    mkdir -p "${REFRACT_DIR}/ipsw/cache/derived/firmware"
-    cp -r "${OVERLAY_DIR}/refract-overlay/firmware-cache/." "${REFRACT_DIR}/ipsw/cache/derived/firmware/"
-    ok "firmware-cache copied (device trees + static trust cache)"
+    echo "    (device trees + static trust cache are not vendored; get them with menu option 3)"
     # ipsw_sources line
     if grep -q "iPhone_4.0_64bit_12.5.8_16H88" "${REFRACT_DIR}/ports/ipsw_sources.py"; then
         ok "5s IPSW source already present"
@@ -132,7 +129,20 @@ apply_overlay(){
     pause
 }
 
-# --- 3. build the kernelcache (offline) ----------------------------------------
+# --- 3. extract firmware components (offline, no full IPSW download) -----------
+extract_firmware(){
+    banner; echo; info "Extract boot-set firmware components from the public IPSWs"; echo
+    echo "  Pulls only the needed entries (device trees + static trust cache) via HTTP"
+    echo "  range requests — no multi-GB download — and places them in refract's cache."
+    echo "  Needs: curl, a C compiler (clang / macOS Xcode), and network to Apple's CDN."
+    echo "  Nothing device-specific is fetched; no firmware is stored in this repo."
+    echo
+    confirm "Run the extractor now?" || { warn "cancelled"; pause; return; }
+    python3 "${OVERLAY_DIR}/tools/extract_firmware.py" --refract "${REFRACT_DIR}"
+    pause
+}
+
+# --- 4. build the kernelcache (offline) ----------------------------------------
 build_kc(){
     banner; echo; info "Build the A7 kernelcache (offline symbol port + kext synthesis)"; echo
     if [ ! -f "${REFRACT_DIR}/${J96_BASE}" ] || [ ! -f "${REFRACT_DIR}/${IPHONE6_KERNEL}" ]; then
@@ -168,7 +178,7 @@ PY
     pause
 }
 
-# --- 4. device status (read-only, safe) ----------------------------------------
+# --- 5. device status (read-only, safe) ----------------------------------------
 device_status(){
     banner; echo; info "Device status (read-only)"; echo
     if command -v irecovery >/dev/null 2>&1; then
@@ -185,7 +195,7 @@ device_status(){
     pause
 }
 
-# --- 5. device bring-up (tethered) ---------------------------------------------
+# --- 6. device bring-up (tethered) ---------------------------------------------
 bringup(){
     banner; echo
     cat <<EOF
@@ -239,7 +249,7 @@ run_refract_llb(){
     ( cd "${REFRACT_DIR}" && python3 refract.py llb restore --device "${DEVICE}" )
 }
 
-# --- 6. docs --------------------------------------------------------------------
+# --- 7. docs --------------------------------------------------------------------
 docs(){
     banner; echo
     cat <<EOF
@@ -263,11 +273,12 @@ main_menu(){
         cat <<EOF
 
    ${B}1${R}) Check environment / prerequisites
-   ${B}2${R}) Apply overlay into refract  ${CYN}(offline)${R}
-   ${B}3${R}) Build A7 kernelcache        ${CYN}(offline)${R}
-   ${B}4${R}) Device status               ${CYN}(read-only)${R}
-   ${B}5${R}) Device bring-up (tethered)  ${YLW}(needs iPhone + Mac)${R}
-   ${B}6${R}) Docs & safety notes
+   ${B}2${R}) Apply overlay into refract      ${CYN}(offline)${R}
+   ${B}3${R}) Extract firmware components     ${CYN}(offline)${R}
+   ${B}4${R}) Build A7 kernelcache            ${CYN}(offline)${R}
+   ${B}5${R}) Device status                   ${CYN}(read-only)${R}
+   ${B}6${R}) Device bring-up (tethered)      ${YLW}(needs iPhone + Mac)${R}
+   ${B}7${R}) Docs & safety notes
    ${B}q${R}) Quit
 EOF
         local c; c=$(ask "
@@ -275,10 +286,11 @@ EOF
         case "$c" in
             1) check_env ;;
             2) apply_overlay ;;
-            3) build_kc ;;
-            4) device_status ;;
-            5) bringup ;;
-            6) docs ;;
+            3) extract_firmware ;;
+            4) build_kc ;;
+            5) device_status ;;
+            6) bringup ;;
+            7) docs ;;
             q|Q) clear 2>/dev/null || true; exit 0 ;;
             *) ;;
         esac

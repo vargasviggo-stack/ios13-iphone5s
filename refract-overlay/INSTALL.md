@@ -13,10 +13,6 @@ cp refract-overlay/ports/n53.py                       refract/ports/
 cp refract-overlay/patches/shared/impl/carry/native13_n53.py refract/patches/shared/impl/carry/
 mkdir -p refract/patches/device/n53
 cp refract-overlay/patches/device/n53/donor_whitelist.py refract/patches/device/n53/
-# pre-extracted firmware components (device trees + static trust cache), so the
-# build needs neither the 3 GB IPSW download nor refract's macOS-only extractors:
-mkdir -p refract/ipsw/cache/derived/firmware
-cp -r refract-overlay/firmware-cache/* refract/ipsw/cache/derived/firmware/
 ```
 
 `native13_n53.py` is the iPhone-5s kernel-port config (the 12→13 symbol resolution). It inherits the
@@ -29,6 +25,22 @@ Then add this entry by hand to the `_FILES` tuple in `refract/ports/ipsw_sources
 ("2026WinterFCS/fullrestores/047-28551/FB7714DB-6E9C-4750-8012-082B09341569/iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw",
  "65bb7235c1c8c76c951a37c76746c3e7015fdbe9f05850e1a4705103c1f00238", 3017069797),
 ```
+
+### Boot-set firmware components (not vendored)
+
+This repo contains no Apple firmware. The small boot-set components the port needs — the n53 and j97
+device trees and the j96 static trust cache — are fetched from the **public** IPSWs on demand by
+`tools/extract_firmware.py`, which pulls only the needed entries over HTTP range requests (no multi-GB
+download), strips the IM4P wrapper, and converts the device trees with `devicetree-parse` (built on the
+fly, macOS or Linux). Run it (or `n53kit.sh` → *Extract firmware components*):
+
+```sh
+python3 tools/extract_firmware.py --refract /path/to/refract
+```
+
+It writes `n53-16H88/DeviceTree.jsonc`, `j97-17H35/DeviceTree.jsonc` and `j96-17H35/StaticTrustCache`
+into refract's `ipsw/cache/derived/firmware/`. Nothing device-specific is fetched: device-tree identity
+fields are syscfg references or zero, and the trust cache is the model's static cache.
 
 ## Status
 
@@ -59,11 +71,13 @@ first headless boot.
 1. ~~iphone6 kernel port config~~ — **done** (see above; native13_n53.py).
 2. **iPhone model files + A/B RegulatoryImages** (N51/N53): `device/s5l8960x/.../model_files.py` is written
    for the iPad's single image.
-3. ~~4" device tree (1136×640)~~ — **extracted** (`firmware-cache/n53-16H88/DeviceTree.jsonc`, plus the
-   j97 13.x template). Still to do: confirm whether a baseband volume exists with `slots identify`.
-4. **Bring-up (needs the device + Mac):** the small boot-set components are now pre-extracted here (both
-   device trees and the j96 static trust cache). Remaining: extract the j96 rootfs DMG, run refract's
-   dynamic `trustcache_builder`, assemble the bootable image, and test a tethered checkm8/gaster boot.
+3. ~~4" device tree (1136×640)~~ — **handled** (`tools/extract_firmware.py` pulls the n53 device tree and
+   the j97 13.x template on demand). Still to do: confirm whether a baseband volume exists with
+   `slots identify`.
+4. **Bring-up (needs the device + Mac):** the small boot-set components are fetched on demand by
+   `tools/extract_firmware.py` (both device trees and the j96 static trust cache). Remaining: extract the
+   j96 rootfs DMG, run refract's dynamic `trustcache_builder`, assemble the bootable image, and test a
+   tethered checkm8/gaster boot.
    iOS 12 stays untouched (a panic reboots to iOS 12); never run `refract.py llb dfu` on A7.
 5. Later: re-enable the deferred modules (GPU/Wi-Fi/audio/video/display back-end); iPhone SE (n69) 13.7
    userland instead of the iPad mini 4 (j96).
