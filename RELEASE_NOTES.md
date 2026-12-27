@@ -10,7 +10,7 @@
 It clones refract, applies the n53 overlay, registers the public iPhone 5s IPSW, fetches the small boot-set firmware (device trees + static trust cache) via HTTP range requests, and builds the A7 kernelcache. A clean result shows `verify_problems: []` and 10 synthesized kexts.
 
 ### Requirements (macOS)
-Xcode Command Line Tools (`git`, `clang`, `curl`), Python 3, ~20 GB free disk, internet. The first kernelcache build downloads ~6 GB of public IPSWs (that's where the kernels come from). Device bring-up (menu 6) additionally needs `gaster`/`irecovery`/`img4` and the iPhone in DFU.
+Xcode Command Line Tools (`git`, `clang`, `curl`), Python 3, internet. Disk: **~1 GB** for the offline kernelcache build (refract reads the kernels from the public IPSWs over HTTP range requests — no full download), and **~15 GB** for the later device install (that step pulls the full IPSWs and extracts the ~2.5 GB rootfs). Device bring-up (menu 6) additionally needs `gaster`/`irecovery`/`img4` and the iPhone in DFU.
 
 ### Status
 Kernel port complete and reproducible (26/26 symbols, 0 guesses, deterministic kernelcache). Device bring-up (rootfs + tethered boot) is the next phase. See `KERNEL-PORT.md`.

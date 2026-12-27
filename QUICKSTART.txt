@@ -6,7 +6,10 @@ TETHERED · EXPERIMENTAL · your stock iOS 12 is preserved (a panic reboots to i
 WHAT YOU NEED (macOS)
   - Xcode Command Line Tools  (gives git, clang, curl):   xcode-select --install
   - Python 3                                               python3 --version
-  - ~20 GB free disk and an internet connection
+  - Internet, and free disk:
+      ~1 GB  for the offline kernelcache build (refract + streamed components)
+      ~15 GB for the later device install (that step downloads the full IPSWs
+             and extracts the ~2.5 GB rootfs)
   - For the device step only: gaster, irecovery, img4, and the iPhone in DFU.
 
 RUN IT
@@ -17,8 +20,9 @@ RUN IT
   3. Pick  A) Do everything.
      It clones refract, applies the n53 overlay, registers the iPhone 5s IPSW,
      fetches the small boot-set firmware, and builds the A7 kernelcache.
-     The first build downloads ~6 GB of public IPSWs (unavoidable; that's where
-     the kernels come from). A clean result shows  verify_problems: []  and 10 kexts.
+     It reads what it needs from the public IPSWs over HTTP range requests —
+     no full 6 GB download for this offline build. A clean result shows
+     verify_problems: []  and 10 kexts.
 
 WHAT IT DOES NOT DO
   - It never writes to your iOS 12 (that stays as your backup).

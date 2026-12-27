@@ -180,10 +180,9 @@ _build_kc(){
     ensure_refract || return 1
     if [ ! -f "${REFRACT_DIR}/${J96_BASE}" ] || [ ! -f "${REFRACT_DIR}/${IPHONE6_KERNEL}" ]; then
         warn "Donor/base kernels not extracted yet."
-        echo "  refract downloads the two IPSWs (~6 GB total) and extracts their kernels."
-        echo "  This is the one unavoidable large download (range extraction only covers the"
-        echo "  small boot-set components, not the kernels)."
-        confirm "Download + extract the kernels now?" && (
+        echo "  refract reads the kernels straight from the public IPSWs over HTTP range"
+        echo "  requests — only the needed entries (tens of MB), not the full ~6 GB images."
+        confirm "Fetch + extract the kernels now?" && (
             cd "${REFRACT_DIR}" && python3 -c 'from core import firmware; firmware.get("j96-17H35/kernel.base.raw"); firmware.get("n53-16H88/kernel.raw")'
         ) || { warn "Skipping build until kernels are present."; return 1; }
     fi
@@ -219,9 +218,10 @@ ${B}Do everything — one-shot setup + offline build${R}
     1) clone refract (if missing)      → ${REFRACT_DIR}
     2) apply the n53 overlay + register the 5s IPSW
     3) extract the boot-set firmware   (small, via range requests)
-    4) build the A7 kernelcache        ${YLW}(first run downloads ~6 GB of IPSWs)${R}
+    4) build the A7 kernelcache        (kernels streamed from the IPSWs by range)
 
-  Needs: git, python3, clang/Xcode, curl, ~20 GB free disk, and network.
+  Needs: git, python3, clang/Xcode, curl, ~1 GB free disk, and network.
+  Everything is streamed by range — no full IPSW download for the offline build.
   Nothing touches a device; this is all host-side.
 EOF
     echo
