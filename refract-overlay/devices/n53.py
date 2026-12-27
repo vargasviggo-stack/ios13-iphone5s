@@ -1,32 +1,35 @@
-"""iPhone 5s Global（N53AP，iPhone6,2，A7/S5L8960X）：机型自身，与装哪个系统无关。
+"""iPhone 5s Global (N53AP, iPhone6,2, A7/S5L8960X): the device itself, independent of which OS is installed.
 
-native  原机最后一个官方系统 iOS 12.5.8（16H88）。s1/s2 上的就是它；iBSS/iBEC、SEP 固件、开机 logo
-        与 donor 快照都从这里取。iPhone 的 12.5.8 内核是 kernelcache.release.iphone6，和 J72 的
-        kernelcache.release.ipad4 不是同一份二进制：A7 驱动移植配置（patches/shared/impl/carry/native13.py）
-        里写死的地址按 J72 的内核来，N53 不能直接复用，必须对 iphone6 内核重新派生，见 docs/n53。
-slices  原机分区：system、data。是否另有独立 baseband 卷要用 `slots identify` 确认（A7 iPad 的 12.5.8 没有，
-        iPhone 可能有）；首个目标不启用 baseband 功能，先不依赖它。
+native  Last official OS for this device: iOS 12.5.8 (16H88). It is what sits on s1/s2; iBSS/iBEC, the SEP
+        firmware, the boot logo and the donor snapshot are all taken from it. The iPhone's 12.5.8 kernel is
+        kernelcache.release.iphone6, a different binary from the A7 iPads' kernelcache.release.ipad4: the A7
+        driver port config (patches/shared/impl/carry/native13.py) has addresses hardcoded for the iPad kernel,
+        so N53 cannot reuse it directly — it must be re-derived against the iphone6 kernel. See docs/n53.
+slices  Stock partitions: system, data. Whether a separate baseband volume exists must be confirmed with
+        `slots identify` (the A7 iPad 12.5.8 has none; an iPhone may). The first target does not enable the
+        baseband feature, so it does not depend on this yet.
 
-硬件标识全部取自本机 12.5.8（16H88）IPSW 里的 DeviceTree.n53ap（已用提取的 DT 核对）：
-  arm-io,s5l8960x / pmu,d2045 / multi-touch,n51 / audio-control,cs42l67 + 功放 cs35l19 / charger,n88
-  biosensor,mesa（Touch ID）/ lcd,pinot / display-pmu,chestnut / mipi-dsim-1,samsung / backlight,lm3534
-  蓝牙 bluetooth,n88（product-id a0120000，与 J72 相同）、Wi-Fi 经 HSIC（BCM43342，固件前缀 cabernet）、
-  baseband,n41（Mav7，固件 Mav7Mav8-10.80.02，和 J72 celular 同一份）。
+All hardware identifiers are taken from this device's 12.5.8 (16H88) IPSW DeviceTree.n53ap (verified against
+the extracted DT):
+  arm-io,s5l8960x / pmu,d2045 / multi-touch,n51 / audio-control,cs42l67 + amp cs35l19 / charger,n88
+  biosensor,mesa (Touch ID) / lcd,pinot / display-pmu,chestnut / mipi-dsim-1,samsung / backlight,lm3534
+  Bluetooth bluetooth,n88 (product-id a0120000, same as J72), Wi-Fi over HSIC (BCM43342, firmware prefix
+  cabernet), baseband,n41 (Mav7, firmware Mav7Mav8-10.80.02, the same file as the cellular iPad Air).
 """
 
 DEVICE = {
     "id": "n53",
     "name": "iPhone 5s",
     "soc": "s5l8960x",
-    "kernel_chip": "s5l8960x",      # 13 的内核底子是 A8 的 T7000，版本串里要写回 S5L8960X
+    "kernel_chip": "s5l8960x",      # the iOS 13 kernel base is the A8 T7000; the version string must say S5L8960X
     "model": "n53ap",
     "product": "iPhone6,2",
-    "product_id": "2b39375b336c27517af4d033b22b5aade4b76148",      # 设备树 /product 的 product-id（iPhone6,2 通用）
-    # "cl_platform": 待定,          # CoreLocation 硬件枚举：从 N53 的 locationd 取；运动传感器目前不启用，确认后再填
+    "product_id": "2b39375b336c27517af4d033b22b5aade4b76148",      # device tree /product product-id (iPhone6,2 generic)
+    # "cl_platform": TBD,           # CoreLocation hardware enum: read from N53's locationd. Motion is off for now; fill in once confirmed.
     "pmu": "d2045",
     "touch": "multi-touch,n51",
     "codec": "cs42l67",
-    "amp": "cs35l19",               # 13.7 内核自带 AppleCS35L19Amp（同 J85）；剥驱动时按机型定义留下
+    "amp": "cs35l19",               # the 13.7 kernel already ships AppleCS35L19Amp (like J85); kept when stripping drivers, per the device def
     "charger": "n88",
     "memory": {"base": 0x800000000, "size": 0x40000000},        # 1 GB
 
@@ -37,12 +40,13 @@ DEVICE = {
         "ipsw": "iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw",
         "rootfs_entry": "038-87199-058.dmg",
     },
-    "slices": {"system": 1, "data": 2},     # baseband 卷待 `slots identify` 确认
-    # 覆盖 s1 前要快照下来的原机文件
+    "slices": {"system": 1, "data": 2},     # baseband volume pending `slots identify`
+    # files to snapshot from the stock system before overwriting s1
     "donor_whitelist": "patches.device.n53.donor_whitelist",
 
-    # A7 都不能默认进 DFU（见 devices/j85.py）：改完后 iBEC 起不来，ramdisk 也进不去，无法写回原版 LLB
-    "llb_dfu_blocked": "改完后 iBEC 起不来，ramdisk 也进不去，无法写回原版 LLB",
+    # No A7 may be set to boot into DFU by default (see devices/j85.py): afterwards iBEC will not come up,
+    # the ramdisk cannot be entered either, and the stock LLB cannot be written back.
+    "llb_dfu_blocked": "after the change iBEC will not start, the ramdisk is unreachable, stock LLB cannot be restored",
 
     "ramdisk": {"version": "12.5.8", "password": "alpine", "port": 2225},
 }

@@ -1,25 +1,28 @@
-"""N53（iPhone 5s）能装的系统。做法照 J72（ports/j72.py）：内核底子用 iPad mini 4（J96）13.7，
-缺的 A7 驱动从本机 12.5.8 内核搬进来，userland 用 J96。
+"""Systems installable on N53 (iPhone 5s). Follows J72 (ports/j72.py): the kernel base is the iPad mini 4
+(J96) 13.7, the missing A7 drivers are transplanted from this device's 12.5.8 kernel, and userland is J96.
 
-状态：实验性，从未构建、未上机。除 `list` 外各阶段都要 `--allow-experimental`。
+Status: experimental, never built, never run on a device. Every stage except `list` needs `--allow-experimental`.
 
-与 J72 的关键差异（都是待办，不是照抄就能跑）：
-  1. 内核不是同一份。N53 的 12.5.8 是 kernelcache.release.iphone6，J72 是 kernelcache.release.ipad4；
-     patches/shared/impl/carry/native13.py 里的地址、槽号、事实表全部按 ipad4 内核，N53 要对 iphone6 内核
-     用 epitaxy 重新匹配、重新核实（这是本设备的主要工作量）。J85 能直接复用是因为它和 J72 是同一份 ipad4 内核。
-  2. iPhone 机型文件按 N53 命名，RegulatoryImages 按型号分 A/B（N51/N53）；device/s5l8960x 现有的
-     rootfs/model_files.py 是按 iPad 单张图写的，用在 iPhone 上要改。
-  3. 首个目标不启用 baseband（设备疑似 baseband 损坏，且同 J85 的无基带路线最简单）。模组固件与 J72 相同
-     （Mav7Mav8-10.80.02），确认模块健康后再把 "baseband" 加回 features 并补 baseband 卷。
-  4. 屏幕 4"（1136x640）：device tree 要按 N53 调，J72 是 2048x1536 的 iPad。
-  5. userland 暂用 J96（iPad mini 4）跑通启动主线；之后可换成 iPhone SE（N69）13.7 的 userland（同为 4"），
-     但那会牵动 device/s5l8960x 里按 J96 写的 GPU、相机、运动、trustcache 等补丁，属于后续优化，不在首个目标里。
+Key differences from J72 (all open work, not drop-in):
+  1. Not the same kernel. N53's 12.5.8 is kernelcache.release.iphone6; J72's is kernelcache.release.ipad4.
+     Every address, vtable slot and fact table in patches/shared/impl/carry/native13.py is for the ipad4
+     kernel; N53 must be re-matched and re-verified against the iphone6 kernel with epitaxy (this is the
+     main effort for this device). J85 could reuse J72's config only because it shares the ipad4 kernel.
+  2. iPhone model files are named for N53, and RegulatoryImages are split by model A/B (N51/N53); the
+     existing device/s5l8960x rootfs/model_files.py is written for the iPad's single image and must change.
+  3. The first target does not enable baseband (the modem path is the most uncertain, and the no-baseband
+     route is simplest, as with J85). The modem firmware matches J72 (Mav7Mav8-10.80.02); once the module
+     is known healthy, add "baseband" back to features and provide a baseband volume.
+  4. 4" screen (1136x640): the device tree must be tuned for N53; J72 is a 2048x1536 iPad.
+  5. userland is J96 (iPad mini 4) to bring up the boot path first; it can later switch to the iPhone SE
+     (N69) 13.7 userland (also 4"), but that touches the device/s5l8960x patches that are written for J96
+     (GPU, camera, motion, trustcache), so it is a later optimization, not part of the first target.
 """
 
 PORTS = {
     "ios13": {
-        "experimental": True,           # 从未构建、未上机
-        "default_placement": "new",     # 不覆盖原机 iOS 12（它是唯一的保底系统，尤其在 Activation Lock 未解时）
+        "experimental": True,           # never built, never run on a device
+        "default_placement": "new",     # do not overwrite stock iOS 12 (the only fallback system)
         "patch_groups": ["shared", "system/ios13", "device/s5l8960x", "device/s5l8960x/ios13"],
         "userland": "j96",
         "ramdisk_port": 2222,
@@ -36,12 +39,12 @@ PORTS = {
             "native_dt": "n53-16H88/DeviceTree.jsonc",
             "n53_kernel12": "n53-16H88/kernel.raw",
         },
-        "donors": {"apfs14": "projects/dualra1n-bin/apfsios14"},   # iOS 14 的 fsck + apfs.fs
+        "donors": {"apfs14": "projects/dualra1n-bin/apfsios14"},   # iOS 14 fsck + apfs.fs
         "bases": {"dt": "dt.base", "kc": "kc.j96_clean"},
         "patches": [],
-        # factorydata：A8 机型才有，这台没有
+        # factorydata: only A8 devices have it; this one does not
         "exclude": ["rootfs.factorydata"],
-        # 首个目标不含 baseband：先跑通启动、显示、触摸、Wi-Fi、蓝牙
+        # first target has no baseband: bring up boot, display, touch, Wi-Fi, Bluetooth first
         "features": ["core", "wifi", "bluetooth", "checkra1n"],
     },
 }
