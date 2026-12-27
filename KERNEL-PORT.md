@@ -384,3 +384,25 @@ iOS 12, which is never touched), or resolve them with on-device observation. Lef
 
 Derived helper kept rebuildable, not committed: ipad4 kernel at
 `ipsw/cache/derived/firmware/j72-16H88/kernel.raw` (regenerate via the LZSS step from its KernelCache).
+
+### Update (m) — final-4 deep characterization (offline fully exhausted)
+
+Per the request to push every offline lever first, the final 4 were characterized to the bottom:
+
+- **0x88d9ab0 / 0x88d9ad0 / 0x88ddb80** are kernel `__DATA` **bss** globals (file range ends at
+  0x8894000; all three are above it, so they hold zero bytes in the file and are populated at runtime).
+  They are NOT metaclasses (the D2045PMU/watchdog/PMGR gMetaClass objects live at 0x890b4xx–0x890f0xx, so
+  `meta_symbol` cannot and should not resolve them), NOT class vtables (a vtable can't be in bss), and have
+  NO code reference that any disassembly form (adrp+add/ldr, adr, 64-bit literal pool) exposes — the
+  "references" are threaded-rebase pointers inside transplanted **static tables**. Example: the D2045PMU
+  table at 0x87f2ed8 is an array of 0x50-byte records, each `{ +0x00: ->0x88d9ab0, …, +0x28..0x40: four
+  function pointers (0x844482c etc. are D2045PMU code), +0x48: count }`; every record's word0 points at the
+  same bss global. So 0x88d9ab0 is a per-class shared runtime slot (a singleton/owner back-pointer), not
+  something with a static byte/shape/call signature to align against j96.
+- **0x81580d8** is a `com.apple.kec.Libm` routine (§update l).
+
+Conclusion: these cannot be mapped by static cross-kernel analysis of the symbol-stripped 12 kernel — no
+content, no code anchor, no byte signature, and bss can't be byte-bridged through ipad4. A confident map
+needs either j72's live/synthesis resolution of the same slots or on-device observation. **Deliberately
+left unmapped** (guessing a runtime kernel-global pointer is a latent corruption risk). The port stands at
+**22/26**, with every boot-critical XNU primitive resolved; the remaining 4 gate kernelcache emission.
