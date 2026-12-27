@@ -48,3 +48,25 @@ REFRACT_PORT=patches.shared.impl.carry.native13_n53 python3 -m patches.lib.epita
 This is the same per-device effort refract's author did for each supported device: many build iterations
 plus on-device panic debugging. It is not close to a booting kernel yet. And a *usable* result is the
 goal now that Activation Lock is cleared — keep stock iOS 12 as the fallback and never run `llb dfu` on A7.
+
+## Update 2026-12-27 — step 1 nearly done: 19/20 drivers infer on the iphone6 kernel
+
+Derived and set in `native13_n53.py`:
+- `CTOR12 = 0xfffffff007bd8aac` (iphone6 OSMetaClass ctor, found by reversing the matched pair to CTOR13).
+- `ORDER` = the 5s driver set; `FAMILIES` keep the SoC-shared pmgr + wlan, drop the iPad D2089 family,
+  add a minimal D2045; the 5s watchdog is a separate real kext so J72's virtual `AppleARMWatchDogTimer`
+  (`VIRTUAL`) is dropped.
+- Blanked every table keyed by absolute iOS-12 addresses (they were J72/ipad4 and do not exist on iphone6);
+  automatic inference re-discovers the real accesses.
+
+Result of `infer` run serially over the transplant set: **19 of 20 bundles infer cleanly** — pmgr/PMGR/
+SOCTuner, CLPC, SmartIO, D2045, SamsungMIPIDSI, PinotLCD, ChestnutDisplayPMU, CS42L67, VXE380, the four
+BCM WLAN kexts, BasebandN51, IOAcceleratorFamily, AGXFirmwareKextG3, AGXG3.
+
+**Only blocker:** `com.apple.driver.AppleH6ADBE0` (display back-end) →
+`RECEIVER_SEEDS: old kernel has no class plain@0xfffffff0074f6a08`. The signature inference pins a receiver
+to an anonymous private class the engine can't size/scope for this bundle. Next: study H6ADBE0's inference
+around that site, register the plain class or add a correct iphone6 receiver seed, then re-run `infer`.
+
+After step 1: step 2 (12-side fact tables surfaced by the build's ledger.json) and step 3 (the offline
+kernelcache build) still follow.

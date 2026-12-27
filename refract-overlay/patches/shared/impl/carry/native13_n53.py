@@ -20,6 +20,7 @@ from patches.shared.impl.carry.native13 import *  # noqa: F401,F403
 NAME = "n53-ios13"
 K12_PATH = "n53-16H88/kernel.raw"               # iphone6 12.5.8 (J72 is ipad4)
 PERSONALITY_SOURCE = "n53-16H88/kernel.raw"     # touch SPIC1F57 parameters come from the 5s kernel
+CTOR12 = 0xfffffff007bd8aac                     # iphone6 OSMetaClass ctor (matched to CTOR13)
 # K13_PATH stays J96 13.7
 
 # The A7 kexts to transplant, iphone6 driver set. Base classes first (families kept contiguous).
@@ -41,12 +42,29 @@ ORDER = [
     "com.apple.AGXG3",
 ]
 
-# TODO (iphone6-specific, J72's values do NOT apply — see KERNEL-PORT.md):
-#   - FAMILIES: redefine the PMU family for D2045; the 5s watchdog is a real kext
-#     (AppleS5L8960XWatchDogTimer, ModuleIndex 154), not the virtual AppleARMWatchDogTimer J72 used.
-#   - VIRTUAL: J72's AppleARMWatchDogTimer lo/hi are ipad4 addresses; drop/replace for the 5s.
-#   - The 12-side manual tables (CTOR12, PURE12, kernel12 map, SITE_SEEDS, FACTS, KEPT_VSLOTS) are all
-#     ipad4 addresses and must be re-derived against the iphone6 kernel as the build surfaces them.
-# Until these are done this config does NOT build a usable kernelcache.
-FAMILIES = {}        # placeholder: define D2045 + watchdog grouping before building
-VIRTUAL = {}         # placeholder: J72's ipad4 watchdog range removed
+# Keep the SoC-shared families from J72 (pmgr, wlan — same on the 5s); drop the iPad's D2089 family and
+# add a minimal D2045 one. The 5s watchdog is a separate real kext (AppleS5L8960XWatchDogTimer), so unlike
+# J72 it does not ride inside the PMU family and J72's virtual AppleARMWatchDogTimer is dropped.
+FAMILIES = {k: v for k, v in FAMILIES.items() if k != "com.apple.driver.AppleD2089PMU"}  # noqa: F405
+FAMILIES["com.apple.driver.AppleD2045PMU"] = dict(
+    members=["com.apple.driver.AppleD2045PMU"], rename_classes=[], rename_bundles={}, depends={}, suffix="A7",
+)
+VIRTUAL = {}
+
+# --- iphone6 pass: blank the tables keyed by absolute iOS-12 addresses (J72's are ipad4 and do not exist
+# here). Automatic inference re-discovers the real iphone6 accesses; genuinely unresolved ones surface in
+# ledger.json and get re-seeded against the iphone6 kernel from there. Name/slot/13-side tables are kept.
+NOOP_ADDRESSES = frozenset()
+KNOWN_META = {}
+SITE_SEEDS = {}
+RECEIVER_SEEDS = {}
+RET_SEEDS = {}
+FIELD_PRIOR = {}
+FIELD_SEEDS = {}
+CALL_SEEDS = {}
+LOAD_SEEDS = {}
+EXT_RET = {}
+SLOT_RET = {}
+MANUAL = {}
+SETTLED = {}
+ACCEPTED = {}

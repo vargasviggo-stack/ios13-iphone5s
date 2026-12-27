@@ -45,3 +45,9 @@ Format:
 - prepare stops at per-kext inference because FAMILIES/VIRTUAL and the 12-side fact tables are still J72's
   (ipad4). Documented the remaining loop in KERNEL-PORT.md.
 - Host confirmed: macOS Monterey + Xcode (offline build supported).
+
+## 2026-12-27 — step 1 of the kernel: inference almost clean on iphone6
+- Found iphone6 CTOR12 (0xfffffff007bd8aac) by reversing the matched pair to CTOR13.
+- Fixed ORDER/FAMILIES to the 5s driver set; blanked the ipad4 address-keyed tables.
+- `infer` now passes for 19/20 transplant bundles automatically. Sole blocker: AppleH6ADBE0, an anonymous
+  class (plain@0xfffffff0074f6a08) in its signature inference. Documented in KERNEL-PORT.md.
