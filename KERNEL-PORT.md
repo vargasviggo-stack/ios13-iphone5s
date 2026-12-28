@@ -579,3 +579,39 @@ objects reached indirectly (so they need RET_SEEDS / RECEIVER_SEEDS, not a field
 Next pass: identify what `0x7f088d4` returns and the `[0x7466140]` global's class, then seed those four.
 The work-in-progress is recorded in `refract-overlay/wip/native13_n53.audio-wip.py`. Shipping config still
 green/minimal; nothing on the device changed.
+
+Caveat found while seeding: those 4 receivers are reached through a **bss / runtime-initialized** lookup
+(the key at `[0x74603e8]` points into zero-fill `__DATA`, so it has no static value), so they can't be
+typed by reading the key statically — they need either a `RET_SEEDS` on `0x7f088d4` (once its return class
+is known from AppleEmbeddedAudio's own structure) or on-device observation.
+
+---
+
+## Update (t) 2026-12-28 — Wi-Fi reassessed: HSIC shim is tractable, but Core is a big seed-port
+
+Probing the full `wlan` family (CoreLegacy + HSIC + HSICShim + HSICDevice) corrected the earlier
+"moderate" rating. The HSIC bus/shim/device parts are small and mostly type with verbatim, device-
+independent FIELD_SEEDS — e.g. `("AppleBCMWLANBusInterfaceHSICShim", 0xd0/0xd8/0xe0): "IOUSBHostPipe"`
+carries over from J72 unchanged, and J72's two HSICShim `IOUSBHostPipe` SITE_SEEDS translate to the iphone6
+shim at **+0x5968** (`0x80a9b6c/0x80a9b80` → `0x80af4d4/0x80af4e8`, two of the exact failing sites). The
+remaining HSICShim sites are the "if receiver is IOUSBHostPipe/IOUSBHostIOSource it's wrong" conditionals,
+and HSICDevice has 2 vcalls at slot 0x5e0 whose candidates lack the slot — all the same shape J72 already
+solved.
+
+**The real wall is `AppleBCMWLANCoreLegacy`:** with the family enabled it shows **119 undecided vcalls +
+72 field items**. J72 resolves these with a large RECEIVER_SEEDS / SITE_SEEDS / FIELD_SEEDS set for the
+BCMWLAN stack; n53 zeroed all of it. The fix is the same proven method as ADBE0 — translate J72's whole
+BCMWLAN seed set by the per-kext slide — but it is big and needs care:
+- CoreLegacy slide ipad4→iphone6 = **+0x5968**; sizes are identical (no net drift), but there is a genuine
+  **125-instruction divergent block** at `~0x8050444` (and smaller ones) where n53's Core differs from
+  ipad4's (different Wi-Fi-firmware revision / the n53 CODE_EDITS region). So each translated seed must be
+  verified to land on the same instruction (word-match at the slide); seeds inside a divergent block need
+  separate handling. HSICDevice uses a different slide (−0x23260).
+- The volume (≈30+ address-keyed seeds to translate+verify, plus whatever of the 119 are n53-specific) makes
+  this a focused multi-pass job with real crash risk if a seed lands wrong — on the order of the ADBE0
+  effort or larger.
+
+So the realistic remaining ladder, easiest → hardest: **VXE380 (done)** → audio's last 4 (need a return-type
+or device obs) → **Wi-Fi HSIC shim** (small, J72-verbatim) → **ADBE0 / baseband** cross-kernel address maps
+(few but risky) → **Wi-Fi Core** (big seed-port) → **AGX GPU** (biggest, 502 guessed). Shipping config
+unchanged; nothing on the device changed.
