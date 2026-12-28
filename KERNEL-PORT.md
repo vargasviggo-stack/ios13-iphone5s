@@ -480,3 +480,55 @@ So the port is a **deterministic, self-contained** function of the two input ker
 `native13_n53.py` (and the inherited `native13.py`). A fresh checkout on the user's Mac, with the iphone6
 12.5.8 and j96 13.7 kernels extracted, reproduces the identical kernelcache. The exact build command is in
 `refract-overlay/INSTALL.md`.
+
+---
+
+## Update (q) 2026-12-28 — AppleH6ADBE0 (display back-end) bring-up: ledger clean, 3 IOMFG maps remain
+
+Started enabling the deferred display back-end `com.apple.driver.AppleH6ADBE0`. The whole class/receiver/
+field reverse-engineering is now **done and verified**: with ADBE0 in `ORDER`, `family_port` reaches a
+**fully clean rewrite ledger for ADBE0 — 2339 rewrites, 0 undecided accesses** (no unresolved receivers, no
+type contradictions). The work lives in `refract-overlay/wip/native13_n53.adbe0-wip.py` (NOT wired into the
+build; the active config stays green, byte-identical known-good 35,995,648-byte kernelcache, md5
+`e717165f1dbcca5b6d8b098b9734017c`).
+
+### Key finding: iphone6-12 ADBE0 == ipad4-12 (j72) ADBE0 at a constant slide of −0x27930
+ADBE0 is the same A7 driver (AppleADBE0-8960X) in both donors. Verified byte-for-byte: every J72 seed
+address (enum sites/edits/switches, load/receiver/ret seeds) is identical in the iphone6 ADBE0 at
+`addr − 0x27930` (no code drift in the relevant region; the 16-byte size difference is trailing padding).
+So J72's entire ADBE0 dataset translates wholesale. The same slide happens to apply to the adjacent
+IOMobileGraphicsFamily (confirmed byte-identical between the two 16H88 donors).
+
+### Seeds added for n53 (all in the WIP config)
+- **ENUMS** `RuntimeProperty`: J72's ~60 sites + 13 edits + 3 switches, all translated −0x27930 (iOS 13
+  inserted enum values; the 12-era numbers are bumped).
+- **PLAIN_ALIASES = {}** — drop J72's ipad4 `IOMFBSoCProfile` vtable pin; the engine auto-derives the plain
+  vtable from the class's own signature strings.
+- **LOAD_SEEDS**: the 6 `AppleH4DisplayPipe` display-object load sites (param0+0, field band 0xc458-0xc4a4).
+- **SITE_SEEDS**: the 3 ADBE0 `IOSurface` sites (pixel-format / layer-protection reads).
+- **FIELD_PRIOR**: display-pipe band `[0xdb8,0xd270]` → −8 (device-independent, verbatim from J72).
+- **FIELD_SEEDS** `("IOMobileFramebuffer", 0xbb8): "IOAVVideoInterface"` — kernel-class field, verbatim;
+  this is what resolved the cluster of `[this+0xbb8]` vcalls at slots 0x6b0..0x6e0 (all +8 in iOS 13).
+- **RECEIVER_SEEDS / RET_SEEDS**: the global IOMFB helper object (the function at iphone6 0x81f1418 returns
+  it; it is stored via 0x8202aa4) typed as `plain@0x74e82d8`.
+- **SETTLED_PLAIN** `0x74e82d8` — the 30-slot display SoCProfile private vtable (all 28 slot functions
+  match j72's `0x74f2ef8` at −0x27930, so slots don't shift).
+- **SETTLED_CALLS** — the 3 vcalls iOS 13's AppleH7ADBE0 resolves as +1 (IOService), translated −0x27930.
+
+### Only blocker: 3 restructured-IOMFG function correspondences
+After the clean ledger, `family_port` stops with `Unresolved: 3 旧内核地址没有对应`:
+`0x81dcc58`, `0x81dccb4`, `0x81dce88` — all in **IOMobileGraphicsFamily** (the family kext just before
+ADBE0), called by ADBE0. `0x81dcc58`/`0x81dccb4` look up the `IOAVVideoInterface` metaclass (via
+`allocClassWithName`) then call an IOMFG helper; `0x81dce88` is a self-contained predicate reading a
+bitmask at `[arg1+0x168]`. iOS 13 **restructured** IOMFG (its equivalent sites call a local helper
+`0x62ee8a0` instead of calling `allocClassWithName` directly), so there is no clean 1:1 counterpart: the
+matcher reports 68 identical masked candidates / "xref not unique", and j72's own derived maps
+(all/match/pairs.json) and MANUAL do not resolve these either. Mapping them needs careful cross-kernel
+fingerprint-chain RE (or on-device observation); a wrong target is a data-abort, so they are **left
+unmapped** this pass rather than guessed. Resolution path for next time: anchor on the `IOAVVideoInterface`
+string xref in j96-13 (string at `0x5b32878`) and the restructured helper `0x62ee8a0`, or decide whether
+these video-interface lookups can be safely no-op'd for a headless first boot (IOAVVideoInterface =
+HDMI/external-video, likely inert with no external display attached).
+
+**Status:** ADBE0 bring-up ≈99% (ledger clean); display stays deferred in the shipping config until the 3
+IOMFG maps are settled. Nothing on the device changes; the first boot remains headless as before.
