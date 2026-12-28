@@ -198,3 +198,10 @@ Format:
 - Validated in-container: a clean venv with ONLY requirements.txt builds byte-identical known-good
   (verify_problems [], 10 kexts, 35,995,648 bytes, md5 e717165f), and the menu build path uses the venv.
   The no-system-3.10 bootstrap fallback is refract's official macOS setup (not exercised here). v0.0.6.
+
+### 2026-12-28 — MILESTONE: first clean end-to-end build on the user\x27s Mac
+- v0.0.6 "Do everything" on macOS: clone + overlay + FAMILY + firmware + img4 + venv (user had Python
+  3.15.3) + family_port, all hands-off. Result: verify_problems [], guessed_slots {}, members 10,
+  kernelcache 35,995,648 bytes. Matches the in-container known-good exactly.
+- Increment 1 (headless kernel) now reproducible by a normal user from the release bundle. Next: serial
+  boot validation on-device (needs USB-UART cable).
