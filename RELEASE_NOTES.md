@@ -1,4 +1,9 @@
-**n53 v0.0.7** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+**n53 v0.0.8** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+
+**0.0.8 change:** the **AppleVXE380** H.264 video encoder now ships in the kernelcache. It ports completely
+clean (empty audit `verify_problems` / `guessed_slots` / `skipped`), so a clean build now shows **11
+synthesized kexts**, kernelcache **36,438,016 bytes** (md5 `ebc04bffe9a9bcf068a07407ae81f857`). Still
+headless — display/GPU/Wi-Fi/touch/audio remain deferred; the first boot is still validated over serial.
 
 **0.0.7 fix:** device bring-up (menu 6) now has **`A) all`** — the full guided on-device flow (init → ramdisk → im4m → install → build → boot, re-signed with your IM4M), the recommended path. It also adds the **`rootfs-finalize`** stage that the manual list was missing (a manual run could otherwise fail the install). `check_env` now reports `img4` from refract's own tree. Build path unchanged.
 
@@ -23,7 +28,7 @@
 2. Double-click **`n53kit.command`** (or run `bash n53kit.sh`).
 3. Choose **`A) Do everything`**.
 
-It clones refract, applies the n53 overlay, registers the public iPhone 5s IPSW, fetches the small boot-set firmware (device trees + static trust cache) via HTTP range requests, and builds the A7 kernelcache. A clean result shows `verify_problems: []` and 10 synthesized kexts.
+It clones refract, applies the n53 overlay, registers the public iPhone 5s IPSW, fetches the small boot-set firmware (device trees + static trust cache) via HTTP range requests, and builds the A7 kernelcache. A clean result shows `verify_problems: []` and 11 synthesized kexts.
 
 ### Requirements (macOS)
 Xcode Command Line Tools (`git`, `clang`, `curl`), Python 3, internet. Disk: **~1 GB** for the offline kernelcache build (refract reads the kernels from the public IPSWs over HTTP range requests — no full download), and **~15 GB** for the later device install (that step pulls the full IPSWs and extracts the ~2.5 GB rootfs). Device bring-up (menu 6) additionally needs `gaster`/`irecovery`/`img4` and the iPhone in DFU.

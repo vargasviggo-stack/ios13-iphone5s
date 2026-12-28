@@ -689,3 +689,19 @@ Common thread: the safe, mechanical seed-translation is now **done for every dri
 GPU-only base-specific typing pass, and (b) the 12→13 cross-kernel address maps that are shared across
 ADBE0 / Wi-Fi / baseband and are the right thing to resolve against a booting device with serial, not by
 guessing. VXE380 is the only driver that is simply ready.
+
+---
+
+## Update (w) 2026-12-28 — VXE380 shipped: new shipping kernelcache is 11 kexts
+
+Enabled **AppleVXE380** (H.264 encoder) in the shipping config — removed it from `_PERIPH_DEFER` (audio
+`AppleCS42L67Audio` stays deferred). Full rebuild is **clean**: `verify_problems: []`, `guessed_slots: {}`,
+`skipped: {}`, **11 synthesized kexts** (was 10). The shipping kernelcache identity is now:
+
+- **`kernelcache.a7_kexts.raw` = 36,438,016 bytes, md5 `ebc04bffe9a9bcf068a07407ae81f857`**
+
+This supersedes the previous headless 10-kext baseline (35,995,648 bytes, md5
+`e717165f1dbcca5b6d8b098b9734017c`) as the current known-good build. The change is reversible (put VXE380
+back in `_PERIPH_DEFER`) and does **not** touch iOS 12 — it only alters the iOS 13 kernelcache, which has not
+been booted yet. Overlay and clone configs are in sync; RELEASE_NOTES bumped to 0.0.8. Still headless:
+display/GPU/Wi-Fi/touch/audio remain deferred, first boot still validated over serial.

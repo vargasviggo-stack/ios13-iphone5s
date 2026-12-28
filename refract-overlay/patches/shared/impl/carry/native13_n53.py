@@ -197,6 +197,8 @@ FAMILIES = {k: v for k, v in FAMILIES.items() if k != "wlan"}
 
 # Audio + video codec deferred for the first minimal kernelcache - neither is needed to boot.
 # AppleCS42L67Audio has many virtual-call sites with inconsistent receiver candidate maps (the same
-# per-site receiver-seed work as the GPU / Wi-Fi). AppleVXE380 is the H.264 encoder. Both come back later.
-_PERIPH_DEFER = {"com.apple.driver.AppleCS42L67Audio", "com.apple.driver.AppleVXE380"}
+# per-site receiver-seed work as the GPU / Wi-Fi), so it stays deferred for now.
+# AppleVXE380 (the H.264 encoder) ports completely clean (empty audit verify_problems/guessed/skipped),
+# so it now ships in the kernelcache. See KERNEL-PORT.md Update (w).
+_PERIPH_DEFER = {"com.apple.driver.AppleCS42L67Audio"}
 ORDER = [b for b in ORDER if b not in _PERIPH_DEFER]
