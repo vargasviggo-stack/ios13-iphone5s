@@ -11,22 +11,34 @@
 # ('AGXAccelerator',0x968 -> plain@0x7592c38) + its SETTLED_PLAIN, because 0x7592c38
 # is a KERNEL vtable whose 12->12 address does not translate by a constant kext slide.
 #
-# RESULT: this collapses AGXG3 from ~502 guessed vcalls to a small residual, but
-# unlike wlan it does NOT reach a clean ledger. It fails earlier, in the rewrite
-# phase, with a hard encoding error, and the ledger (when reached) still shows
-# ~14 undecided vcalls + 10 type contradictions. Root cause is the j96-13 base:
-# it is an A8 kernel (AGXG4P), so the A7 AGXG3 classes have no base twin and their
-# 12->13 field maps are inferred differently than under j72-13.
-#   Encoding failure: com.apple.AGXG3 0x8769338 "new offset 0x20098 can't be encoded".
-#   That site is a HARDWARE-REGISTER dump: `ldp x8,x0,[x19,#0x10]; mov w9,#0x20000;
-#   ldr w20,[x8,x9]` reading MMIO at fixed offsets (0,8,0x10,0x1000,0x20000) off the
-#   register base x8=[x19+0x10]. The engine mistypes x8 as an AGX class and applies a
-#   spurious +0x98 field-shift, which both corrupts the small offsets and makes
-#   mov #0x20098 unencodable. J72 avoids this by inference; replicating it on the A8
-#   base needs x8 pinned as a non-remapping register pointer (per-site work).
-# So GPU is the mountain: the mechanical seed-port is done and preserved here, but it
-# needs a further base-specific per-site pass before it builds. See KERNEL-PORT.md
-# "Update (v)". Generator: session scratchpad gen_gpu.py.
+# RESULT: with these, AGXG3's rewrite LEDGER IS CLEAN (5710 rewrites, 113 guessed,
+# 0 undecided, 0 type-contradiction open items). But the BUILD does not finish: the
+# GPU hits a *sequence* of base-dependent blockers, because j96-13 is an A8 kernel
+# (AGXG4P) and the A7 AGXG3 classes have no base twin. Diagnosed so far:
+#
+# Blocker 1 (rewrite phase) — "new offset 0x20098 can't be encoded" at AGXG3
+#   0x8769338. ROOT-CAUSED: that site is a HARDWARE-REGISTER dump —
+#   `ldp x8,x0,[x19,#0x10]; mov w9,#0x20000; ldr w20,[x8,x9]` — reading MMIO at a
+#   fixed 0x20000 (128 KB) aperture off x8. x8 IS correctly typed AGXAccelerator,
+#   whose real size12 is only 0x1b40, so 0x20000 is far beyond the object and must
+#   NOT be field-shifted. But layouts.table() always appends a final interval
+#   (size12, INF, size13-size12) — the +0x98 base growth of IOGraphicsAccelerator2
+#   extended to INFINITY — so every offset above the class's last field, 0x1fff8 and
+#   0x20000 included, gets a bogus +0x98. Only these 2 offsets (one aperture) are
+#   affected. CONFIRMED FIX (tested): in rewrite.region(), return no-shift when
+#   off >= reg.info12[cls]["size"]. That is a ~2-line *engine* change in rewrite.py
+#   (not expressible as PORT config), after which AGXG3 reaches 0 failures.
+#
+# Blocker 2 (data phase, revealed after fix 1) — "0x717acf0 不是虚成员函数指针项":
+#   a transplanted AGXG3 data object holds what the engine treats as a PTMF (pointer-
+#   to-member-function) table, but an entry is a direct kernel code pointer the A8
+#   base lays out differently; it needs a METHOD_TABLES / DATA_EDITS registration
+#   (family_build.py ~953-964). Not yet resolved; more may follow.
+#
+# So GPU is the mountain: the mechanical seed-port is done, the ledger is clean, but
+# finishing it needs refract ENGINE patches (region-tail cap, METHOD_TABLES) that the
+# config-only overlay does not currently carry — an architectural decision. See
+# KERNEL-PORT.md Updates (v)/(x). Generator: session scratchpad gen_gpu.py.
 # =============================================================================
 
 from patches.shared.impl.carry.native13_n53 import *   # noqa

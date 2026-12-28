@@ -705,3 +705,36 @@ This supersedes the previous headless 10-kext baseline (35,995,648 bytes, md5
 back in `_PERIPH_DEFER`) and does **not** touch iOS 12 — it only alters the iOS 13 kernelcache, which has not
 been booted yet. Overlay and clone configs are in sync; RELEASE_NOTES bumped to 0.0.8. Still headless:
 display/GPU/Wi-Fi/touch/audio remain deferred, first boot still validated over serial.
+
+---
+
+## Update (x) 2026-12-28 — GPU typing pass: ledger is clean, but finishing it needs engine patches
+
+Did the GPU per-site pass. With the full AGX seed-port the AGXG3 **rewrite ledger is clean** — 5710
+rewrites, 113 guessed, **0 undecided, 0 open type-contradictions**. The build still doesn't finish: the GPU
+hits a *sequence* of blockers that all trace to the base being an **A8 kernel (AGXG4P)** with no twin for the
+A7 AGXG3 classes.
+
+**Blocker 1 — root-caused and fixed (in a test).** `AGXG3 0x8769338: "new offset 0x20098 can't be
+encoded"`. The site is a hardware-register dump — `ldp x8,x0,[x19,#0x10]; mov w9,#0x20000; ldr w20,[x8,x9]`
+— reading MMIO at a fixed **0x20000** (128 KB) aperture off `x8`. `x8` is correctly typed **AGXAccelerator**,
+whose real `size12` is only **0x1b40**, so 0x20000 is far beyond the object and must not be field-shifted.
+But `layouts.table()` always ends the layout with an interval `(size12, INF, size13−size12)` — here the
+IOGraphicsAccelerator2 base's **+0x98** growth extended to **infinity** — so every offset past the class's
+last field (only `0x1fff8` and `0x20000`, one aperture) gets a bogus +0x98, and `mov #0x20098` won't encode.
+**Confirmed fix:** in `rewrite.region()`, return no-shift when `off >= reg.info12[cls]["size"]`; with that
+~2-line change AGXG3 reaches **0 failures**. This is an **engine** change (`rewrite.py`), not something PORT
+config can express.
+
+**Blocker 2 — found behind blocker 1.** `AGXG3 0x717acf0 不是虚成员函数指针项`: a transplanted AGXG3 data
+object holds a PTMF (pointer-to-member-function) table whose entry is a direct kernel code pointer the A8
+base lays out differently; it needs a `METHOD_TABLES` / `DATA_EDITS` registration (`family_build.py`
+~953-964). Not yet resolved, and more may follow.
+
+**Takeaway / decision.** The GPU's *mechanical* part is done and its ledger is clean, but finishing it needs
+**refract engine patches** (a region-tail cap, plus METHOD_TABLES work) — which the **config-only overlay
+does not currently carry**. So completing the GPU means changing the overlay's design to ship small engine
+patches (and more diagnosis passes), not just config. That is an architectural choice to make deliberately;
+until then the GPU stays deferred and the shipping kernelcache is unchanged (VXE380 + the 10 headless kexts).
+The engine was restored to pristine after the test; the diagnosis and the confirmed fix are recorded in
+`refract-overlay/wip/native13_n53.gpu-wip.py`.
