@@ -163,3 +163,10 @@ Format:
 - n53kit bring-up: added serial-cable detection + capture (option S), extract-im4m (m), and verbose serial
   boot-args on the boot stage (-v serial=3 …). No llb dfu, iOS 12 preserved.
 - Rationale: validate the base boots before investing in the display back-end (ADBE0) RE grind.
+
+### 2026-12-28 — fix: overlay copy on macOS (install -D)
+- Bug (found via a user run on macOS): `_apply_overlay` used `install -D -m644` (GNU-only). macOS BSD
+  install has no -D → "install: illegal option -- D" ×4; the 4 overlay files were NOT copied, yet the
+  step reported "copied". The build would then fail for lack of devices/ports/native13_n53/donor files.
+- Fix: portable `_overlay_copy` (mkdir -p + cp) with per-file existence/copy checks; the step now aborts
+  loudly (return 1) if any file is missing or can't be copied. Bundle bumped to v0.0.3.

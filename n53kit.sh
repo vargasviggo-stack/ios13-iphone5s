@@ -146,10 +146,18 @@ apply_overlay(){ _apply_overlay; pause; }
 _apply_overlay(){   # (no pause: reusable from "do everything")
     banner; echo; info "Apply the n53 overlay into ${REFRACT_DIR}"; echo
     ensure_refract || return 1
-    install -D -m644 "${OVERLAY_DIR}/refract-overlay/devices/n53.py"                          "${REFRACT_DIR}/devices/n53.py"
-    install -D -m644 "${OVERLAY_DIR}/refract-overlay/ports/n53.py"                            "${REFRACT_DIR}/ports/n53.py"
-    install -D -m644 "${OVERLAY_DIR}/refract-overlay/patches/shared/impl/carry/native13_n53.py" "${REFRACT_DIR}/patches/shared/impl/carry/native13_n53.py"
-    install -D -m644 "${OVERLAY_DIR}/refract-overlay/patches/device/n53/donor_whitelist.py"   "${REFRACT_DIR}/patches/device/n53/donor_whitelist.py"
+    # portable copy (macOS `install` has no -D): mkdir -p dir + cp
+    _overlay_copy(){   # $1 = relative path under refract-overlay/ and refract/
+        local src="${OVERLAY_DIR}/refract-overlay/$1" dst="${REFRACT_DIR}/$1"
+        [ -f "$src" ] || { err "missing overlay file: $1"; return 1; }
+        mkdir -p "$(dirname "$dst")" && cp "$src" "$dst" || { err "could not copy $1"; return 1; }
+    }
+    local _ovok=1
+    _overlay_copy "devices/n53.py"                                 || _ovok=0
+    _overlay_copy "ports/n53.py"                                   || _ovok=0
+    _overlay_copy "patches/shared/impl/carry/native13_n53.py"      || _ovok=0
+    _overlay_copy "patches/device/n53/donor_whitelist.py"          || _ovok=0
+    [ "$_ovok" = 1 ] || { err "overlay copy failed — see messages above"; return 1; }
     ok "overlay python files copied"
     echo "    (device trees + static trust cache are not vendored; get them with option 3)"
     case "$(patch_ipsw_source 2>&1)" in
