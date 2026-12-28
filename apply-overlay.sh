@@ -30,6 +30,11 @@ cp "$OVERLAY/ports/n53.py"   "$REFRACT/ports/"
 mkdir -p "$REFRACT/patches/device/n53"
 cp "$OVERLAY/patches/device/n53/donor_whitelist.py" "$REFRACT/patches/device/n53/"
 
+echo "==> Applying refract engine patches (idempotent; no effect on shipping kexts)"
+if [ -f "$OVERLAY/engine-patches/apply_engine_patches.py" ]; then
+    python3 "$OVERLAY/engine-patches/apply_engine_patches.py" "$REFRACT"
+fi
+
 echo "==> Registering the 5s base IPSW (if missing)"
 if ! grep -q "iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw" "$REFRACT/ports/ipsw_sources.py"; then
     python3 - "$REFRACT/ports/ipsw_sources.py" "$IPSW_LINE1" "$IPSW_LINE2" <<'PY'

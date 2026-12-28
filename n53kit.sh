@@ -224,6 +224,16 @@ _apply_overlay(){   # (no pause: reusable from "do everything")
         *present*) ok "5s IPSW source already present" ;;
         *)         err "could not patch ports/ipsw_sources.py — add the line by hand (see INSTALL.md)" ;;
     esac
+    # engine patches: tiny, device-independent fixes refract's engine needs for the
+    # A7-on-A8-base GPU port (idempotent; no effect on the kexts that ship today).
+    local _eng="${OVERLAY_DIR}/refract-overlay/engine-patches/apply_engine_patches.py"
+    if [ -f "$_eng" ]; then
+        case "$(python3 "$_eng" "${REFRACT_DIR}" 2>&1)" in
+            *applied*) ok "refract engine patches applied (rewrite.py region cap)" ;;
+            *present*) ok "refract engine patches already present" ;;
+            *)         err "could not apply engine patches — see refract-overlay/engine-patches/" ;;
+        esac
+    fi
 }
 
 # --- 3. extract firmware components (offline, no full IPSW download) -----------

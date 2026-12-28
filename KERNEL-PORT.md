@@ -726,15 +726,35 @@ last field (only `0x1fff8` and `0x20000`, one aperture) gets a bogus +0x98, and 
 ~2-line change AGXG3 reaches **0 failures**. This is an **engine** change (`rewrite.py`), not something PORT
 config can express.
 
-**Blocker 2 — found behind blocker 1.** `AGXG3 0x717acf0 不是虚成员函数指针项`: a transplanted AGXG3 data
-object holds a PTMF (pointer-to-member-function) table whose entry is a direct kernel code pointer the A8
-base lays out differently; it needs a `METHOD_TABLES` / `DATA_EDITS` registration (`family_build.py`
-~953-964). Not yet resolved, and more may follow.
+**Blocker 2 — found behind blocker 1.** `AGXG3 0x717acf0 不是虚成员函数指针项`: the AGXDevice PTMF
+(pointer-to-member-function) table. Root cause was NOT a missing engine feature — green had **inherited
+J72's untranslated ipad4 address** for it in `METHOD_TABLES`/`DATA_EDITS` (latent, never exercised while GPU
+was deferred). The iphone6-12 table sits at **+0x560** (same fn signature 0x5e8/0x5f0/0x5f8/0x608/0x600); the
+DATA_EDITS count word tracks it. Fixed in config — no engine change.
 
-**Takeaway / decision.** The GPU's *mechanical* part is done and its ledger is clean, but finishing it needs
-**refract engine patches** (a region-tail cap, plus METHOD_TABLES work) — which the **config-only overlay
-does not currently carry**. So completing the GPU means changing the overlay's design to ship small engine
-patches (and more diagnosis passes), not just config. That is an architectural choice to make deliberately;
-until then the GPU stays deferred and the shipping kernelcache is unchanged (VXE380 + the 10 headless kexts).
-The engine was restored to pristine after the test; the diagnosis and the confirmed fix are recorded in
-`refract-overlay/wip/native13_n53.gpu-wip.py`.
+**Decision taken: patch the engine.** The region-tail cap is a genuine engine bug fix, so the overlay now
+**carries engine patches** (new `refract-overlay/engine-patches/apply_engine_patches.py`, wired into
+`n53kit.sh` option 2 and `apply-overlay.sh`; idempotent; verified to reproduce the exact patched `rewrite.py`
+from a pristine checkout and to leave the 11-kext shipping kernelcache **byte-identical**, md5 still
+`ebc04bffe9a9bcf068a07407ae81f857`). After that plus the config fixes below, **AGXG3's rewrite ledger is
+fully clean** — 5701 rewrites, 0 undecided, 0 open type items — and every GPU-specific blocker is resolved:
+METHOD_TABLES/DATA_EDITS (+0x560), SETTLED_PLAIN + SLOT_RET plain@ for the two private-class vtables
+(−0x59b8: 0x7592c38→0x758d280, 0x758ee68→0x75894b0, fn pointers sliding by the code delta −0x5668), and two
+FIELD_SEEDS (`('plain@0x758d280', 24)→AGXAccelerator` confirmed by disasm, `('AGXAcceleratorG3_B0',
+0x1258)→AGXShared`). All recorded in `refract-overlay/wip/native13_n53.gpu-wip.py` (generator: scratchpad
+`gen_gpu.py`).
+
+**What is left — device-gated.** The GPU build now stops only at **10 cross-kernel 12→13 references** from
+AGXG3 code into functions the A8 j96-13 base has no byte-compatible twin for (kernel proper + the A7
+IOAcceleratorFamily2). The iphone6-12 kernelcache carries **no symbol table**, and a masked 20-word
+code-signature search finds **0 unique matches** in j96-13 — exactly the same wall as Wi-Fi's 19 and ADBE0's
+3. These need loose xref/vtable-slot matching against the base's A8 IOAcceleratorFamily2 plus on-device
+serial verification:
+```
+0xfffffff0075e47fc  0xfffffff0075e9c5c  0xfffffff007c243e0   (kernel proper)
+0xfffffff0087207c4  0xfffffff008720934  0xfffffff008720b88   (IOAccel2-A7 helpers)
+0xfffffff008720b94  0xfffffff0087243ac  0xfffffff008731d34  0xfffffff008736ed8
+```
+So the GPU is reduced from "the mountain" to a clean ledger + 10 precisely identified device-gated
+references. The shipping kernelcache is unchanged (VXE380 + the 10 headless kexts); GPU stays deferred until
+those 10 maps are resolved against a booting device.
