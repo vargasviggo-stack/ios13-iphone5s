@@ -758,3 +758,43 @@ serial verification:
 So the GPU is reduced from "the mountain" to a clean ledger + 10 precisely identified device-gated
 references. The shipping kernelcache is unchanged (VXE380 + the 10 headless kexts); GPU stays deferred until
 those 10 maps are resolved against a booting device.
+
+---
+
+## Update (y) 2026-12-28 — audio (CS42L67) chased to ground: device-gated; all drivers now at the same wall
+
+Took the last driver still above a clean ledger — the codec `AppleCS42L67Audio` — and chased its 5
+remaining undecided vcalls to ground. All 5 turn out to be **receiver-typing of objects created at
+runtime**, so their class is not in the file image and cannot be typed statically without guessing (a wrong
+type is a data-abort):
+
+- slot 0x5d8 (`0x86362f4`, `0x863ecf0`) — receiver is the return of the AppleEmbeddedAudio registry lookup
+  `0x7f088d4`, keyed by the bss chained pointer `[0x74603e8]`; the class depends on what was registered at
+  boot (candidate shifts differ, `[188,191]`).
+- slot 0x5a0 (`0x863d9c4`) — receiver = `(global [0x7466140])->slot0x60()`; the global holds a **bss**
+  singleton at `0x88e2fd8` (not file-backed).
+- slot 0x208 (`0x863df54`, conditional vs IOHIDElementPrivate) — receiver = `(global [0x73e1ea8])->slot0x60()`;
+  the global holds a **bss** singleton at `0x88dd098`.
+- slot 0x9e8 (`0x8635864`, conditional vs AppleEmbeddedAudio) — the enclosing function is a bss-global-driven
+  C helper (`0x890e1a0`/`0x88df9a0`); its receiver is a runtime object, not a static `this`.
+
+No code stores a static `new <Class>` into those globals (scanned `__TEXT_EXEC` for the writers), so the
+singleton classes are only knowable from a booting device. Audio also has **no J72 twin** (iPad Air used
+MAX98711, the 5s uses CS42L67), so there is no mechanical seed-port shortcut as there was for Wi-Fi/GPU.
+Recorded in `refract-overlay/wip/native13_n53.audio-wip.py`.
+
+**Project-wide takeaway.** Every transplanted driver has now reached its *static* limit:
+
+| Driver | Static state | What unlocks it |
+|--------|--------------|-----------------|
+| VXE380 (video) | **shipped**, clean | — |
+| GPU (AGXG3) | ledger clean | 10 cross-kernel 12→13 maps (on device) |
+| Wi-Fi (BCMWLAN) | ledger clean | 19 cross-kernel maps (on device) |
+| ADBE0 (display) | ledger clean | 3 cross-kernel IOMFG maps (on device) |
+| baseband (N51) | ledger clean | 2 cross-kernel maps (on device) |
+| audio (CS42L67) | ledger clean but for 5 vcalls | 5 runtime-receiver types (on device) |
+
+There is no more purely-static driver work that can be done safely: each driver is blocked only on a small,
+precisely identified set of items that need a booting device with serial to resolve (reading the live
+object/function addresses, rather than guessing them). The shipping kernelcache is unchanged (VXE380 + the
+10 headless kexts); the productive next step for all of these is on-device serial validation.
