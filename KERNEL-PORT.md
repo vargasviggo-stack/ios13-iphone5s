@@ -648,3 +648,44 @@ with a booting kernelcache + serial observation, not by guessing. So the sensibl
 mechanical seed-ports (GPU/AGX next — expect it to go ledger-clean the same way), ship VXE380 and validate a
 boot, then resolve the cross-kernel maps per-driver against a live device. Shipping config still green;
 nothing on the device changed.
+
+---
+
+## Update (v) 2026-12-28 — GPU (AGXG3) seed-port done; it is the one that the A8 base fights
+
+Applied the same mechanical method to the GPU stack (AGXG3 / AGXFirmwareKextG3 / IOAcceleratorFamily, plus
+the base-shared IOAcceleratorFamily2 for its EXT_RET sites). Per-kext slides: AGXG3 −0x5668,
+IOAcceleratorFamily −0x6320, AGXFirmwareKextG3 −0x6e30, IOAcceleratorFamily2 −0x5668. Translated and verified
+byte-identical: **20 RECEIVER_SEEDS, 14 SITE_SEEDS, 1 CALL, 11 LOAD, 4 EXT_RET, 70 SETTLED_CALLS, 3 MANUAL**;
+verbatim class-keyed: **32 FIELD_SEEDS, 4 SETTLED_FIELDS, 7 SLOT_RET**. One SLOT_RET
+(`AGXAccelerator 0x968 → plain@0x7592c38`) and its SETTLED_PLAIN were dropped: `0x7592c38` is a *kernel*
+vtable, not a kext address, so it has no constant-slide translation.
+
+This collapses AGXG3 from **~502 guessed vcalls to a small residual**, but — unlike wlan — it does **not**
+reach a clean ledger. It stops earlier, in the rewrite phase, with a hard **encoding failure**:
+`com.apple.AGXG3 0x8769338 "new offset 0x20098 can't be encoded"`, and the ledger (once reached) still has
+~14 undecided + 10 type contradictions. Root cause is the base: **j96-13 is an A8 kernel (AGXG4P)**, so the
+A7 AGXG3 classes have no twin there and their 12→13 field maps are inferred differently than under j72-13.
+The failing site is a hardware-register dump — `ldp x8,x0,[x19,#0x10]; mov w9,#0x20000; ldr w20,[x8,x9]`
+reading MMIO at fixed offsets (0, 8, 0x10, 0x1000, 0x20000) off the register base `x8=[x19+0x10]`. The engine
+mistypes `x8` as an AGX class and applies a spurious **+0x98** field-shift, which corrupts the small offsets
+and makes `mov #0x20098` unencodable. J72 avoids this purely by inference; on the A8 base it needs `x8`
+pinned as a non-remapping register pointer — per-site work, and there are more like it (the 10 type
+contradictions). So the GPU is the mountain exactly as expected: the mechanical seed-port is **done and
+preserved** (`refract-overlay/wip/native13_n53.gpu-wip.py`), but it needs a further base-specific per-site
+pass before it builds. Shipping config still green; nothing on the device changed.
+
+### Where every driver stands now
+| driver | ledger | remaining blocker | risk of remaining work |
+|---|---|---|---|
+| VXE380 (video) | clean | none — builds complete | none (ship when ready) |
+| Wi-Fi (BCMWLAN) | **clean** | 19 cross-kernel address maps | high (data-abort if guessed) |
+| ADBE0 (display) | clean | 3 cross-kernel IOMFG maps | high |
+| baseband (N51) | clean | 2 cross-kernel maps | high |
+| audio (CS42L67) | ~clean | 4 receivers from a bss/runtime lookup | needs device/return-type |
+| GPU (AGXG3) | **not clean** | 1 encoding fail + ~14 undecided + 10 type-contradictions (A8-base field maps) + then cross-kernel maps | medium (per-site typing) then high |
+
+Common thread: the safe, mechanical seed-translation is now **done for every driver**. What's left is (a) a
+GPU-only base-specific typing pass, and (b) the 12→13 cross-kernel address maps that are shared across
+ADBE0 / Wi-Fi / baseband and are the right thing to resolve against a booting device with serial, not by
+guessing. VXE380 is the only driver that is simply ready.
