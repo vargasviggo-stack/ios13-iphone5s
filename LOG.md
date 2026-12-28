@@ -187,3 +187,14 @@ Format:
   (idempotent, independent of the IPSW check). Verified end-to-end from a cleared kernel cache: img4
   built, both kernels derived, family_port clean (verify_problems [], 10 kexts, 35,995,648 bytes,
   md5 e717165f == known-good). Bundle v0.0.5.
+
+### 2026-12-28 — fix: refract needs Python >= 3.10 (numpy/capstone)
+- macOS python3 is 3.9 (Xcode CLT); refract pins numpy 2.2.6 (needs >=3.10) -> ModuleNotFoundError: numpy.
+- Fix: ensure_refract_env() resolves a REFRACT_PY: reuse refract/.venv if it imports numpy+capstone;
+  else make a .venv from any system python >= 3.10 and pip install -r requirements.txt; else fall back
+  to refract's own tools/bootstrap.sh --deps-only (uv Python 3.12). Build + device stages now run via
+  REFRACT_PY, not the system python3. (My own stdlib scripts — extract_firmware.py, patcher, audit,
+  capture_serial — still use python3.)
+- Validated in-container: a clean venv with ONLY requirements.txt builds byte-identical known-good
+  (verify_problems [], 10 kexts, 35,995,648 bytes, md5 e717165f), and the menu build path uses the venv.
+  The no-system-3.10 bootstrap fallback is refract's official macOS setup (not exercised here). v0.0.6.

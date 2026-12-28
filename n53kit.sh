@@ -118,6 +118,37 @@ ensure_img4(){
     err "could not build img4 (need git + make + a C compiler / Xcode CLT)"; return 1
 }
 
+# refract needs Python >= 3.10 with numpy + capstone. macOS ships python3 3.9
+# (too old for the pinned numpy), so prepare a .venv the build/device stages use.
+REFRACT_PY="python3"
+ensure_refract_env(){
+    local venv="${REFRACT_DIR}/.venv" vpy
+    vpy="${venv}/bin/python"
+    if [ -x "$vpy" ] && "$vpy" -c 'import numpy,capstone' 2>/dev/null; then
+        REFRACT_PY="$vpy"; return 0
+    fi
+    info "Preparing refract's Python environment (numpy, capstone) …"
+    # prefer an existing Python >= 3.10 (fast, no download); else refract's bootstrap (uv Python 3.12)
+    local c py=""
+    for c in python3.13 python3.12 python3.11 python3.10 python3; do
+        command -v "$c" >/dev/null 2>&1 || continue
+        if "$c" -c 'import sys;sys.exit(0 if sys.version_info[:2]>=(3,10) else 1)' 2>/dev/null; then py="$c"; break; fi
+    done
+    if [ -n "$py" ]; then
+        "$py" -m venv "$venv" >/dev/null 2>&1 \
+          && "$vpy" -m pip install -q --upgrade pip >/dev/null 2>&1 \
+          && "$vpy" -m pip install -q -r "${REFRACT_DIR}/requirements.txt" >/dev/null 2>&1
+    fi
+    if [ ! -x "$vpy" ] || ! "$vpy" -c 'import numpy,capstone' 2>/dev/null; then
+        warn "No system Python >= 3.10; using refract's bootstrap (downloads Python 3.12, one-time) …"
+        ( cd "${REFRACT_DIR}" && sh tools/bootstrap.sh --deps-only ) >/dev/null 2>&1 || true
+    fi
+    if [ -x "$vpy" ] && "$vpy" -c 'import numpy,capstone' 2>/dev/null; then
+        REFRACT_PY="$vpy"; ok "refract Python env ready ($("$vpy" -V 2>&1))"; return 0
+    fi
+    err "could not prepare refract's Python env (need Python >= 3.10 with numpy/capstone)"; return 1
+}
+
 # --------------------------------------------------------------- banner --------
 banner(){
 clear 2>/dev/null || true
@@ -211,13 +242,14 @@ build_kc(){ _build_kc; pause; }
 _build_kc(){
     banner; echo; info "Build the A7 kernelcache (offline symbol port + kext synthesis)"; echo
     ensure_refract || return 1
+    ensure_refract_env || return 1
     if [ ! -f "${REFRACT_DIR}/${J96_BASE}" ] || [ ! -f "${REFRACT_DIR}/${IPHONE6_KERNEL}" ]; then
         warn "Donor/base kernels not extracted yet."
         echo "  refract reads the kernels straight from the public IPSWs over HTTP range"
         echo "  requests — only the needed entries (tens of MB), not the full ~6 GB images."
         confirm "Fetch + extract the kernels now?" || { warn "Skipping build until kernels are present."; return 1; }
         ensure_img4 || return 1
-        ( cd "${REFRACT_DIR}" && python3 - "${J96_BASE}" <<'PY'
+        ( cd "${REFRACT_DIR}" && "${REFRACT_PY}" - "${J96_BASE}" <<'PY'
 # Fetch the j96 (iPad mini 4, 13.7) and n53 (iPhone 5s, 12.5.8) kernels via
 # refract's range-streamed makers, then derive the j96 BASE by trimming the
 # stray trailing Mach-O (kc_expand's precondition): cut at the end of the last
@@ -245,7 +277,7 @@ PY
     fi
     echo; info "Running family_port …"; echo
     ( cd "${REFRACT_DIR}" && \
-      REFRACT_PORT="${PORT_MODULE}" python3 -m patches.lib.epitaxy.classes.family_port \
+      REFRACT_PORT="${PORT_MODULE}" "${REFRACT_PY}" -m patches.lib.epitaxy.classes.family_port \
         --input "${J96_BASE}" --out "${BUILD_OUT}" )
     local rc=$?
     echo
@@ -303,8 +335,9 @@ device_status(){
     echo
     if [ -f "${REFRACT_DIR}/refract.py" ]; then
         info "refract slots / llb status:"
-        ( cd "${REFRACT_DIR}" && python3 refract.py list 2>&1 | sed 's/^/  /' ) || true
-        ( cd "${REFRACT_DIR}" && python3 refract.py llb status --device "${DEVICE}" 2>&1 | sed 's/^/  /' ) || true
+        ensure_refract_env || return 1
+        ( cd "${REFRACT_DIR}" && "${REFRACT_PY}" refract.py list 2>&1 | sed 's/^/  /' ) || true
+        ( cd "${REFRACT_DIR}" && "${REFRACT_PY}" refract.py llb status --device "${DEVICE}" 2>&1 | sed 's/^/  /' ) || true
     fi
     pause
 }
@@ -383,12 +416,14 @@ run_refract(){
     local stage="$1"; shift
     info "refract.py ${stage} $*"
     confirm "Run it?" || { warn "cancelled"; return; }
-    ( cd "${REFRACT_DIR}" && python3 refract.py "$stage" "$@" )
+    ensure_refract_env || return 1
+    ( cd "${REFRACT_DIR}" && "${REFRACT_PY}" refract.py "$stage" "$@" )
 }
 run_refract_llb(){
     # Only ever 'restore' (safe). 'dfu' is intentionally unreachable from this menu.
     [ "$1" = "restore" ] || { err "refused: only llb restore is allowed here"; return 1; }
-    ( cd "${REFRACT_DIR}" && python3 refract.py llb restore --device "${DEVICE}" )
+    ensure_refract_env || return 1
+    ( cd "${REFRACT_DIR}" && "${REFRACT_PY}" refract.py llb restore --device "${DEVICE}" )
 }
 
 # --- 7. docs --------------------------------------------------------------------
