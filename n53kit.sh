@@ -80,17 +80,42 @@ ensure_refract(){   # guarantee a refract checkout, cloning it if needed
 patch_ipsw_source(){
     python3 - "${REFRACT_DIR}/ports/ipsw_sources.py" <<'PY'
 import sys, re
-p = sys.argv[1]; s = open(p).read()
-if "iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw" in s:
-    print("present"); raise SystemExit
-entry = ('    ("2026WinterFCS/fullrestores/047-28551/FB7714DB-6E9C-4750-8012-082B09341569/'
-         'iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw",\n'
-         '     "65bb7235c1c8c76c951a37c76746c3e7015fdbe9f05850e1a4705103c1f00238", 3017069797),\n')
-m = re.search(r"_FILES\s*=\s*\(\s*\n", s)
-if not m:
-    print("ERROR: _FILES tuple not found"); raise SystemExit(1)
-open(p, "w").write(s[:m.end()] + entry + s[m.end():]); print("added")
+p = sys.argv[1]; s = open(p).read(); did = []
+# 1) register the public 5s 12.5.8 IPSW in _FILES (-> SOURCES)
+if "iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw" not in s:
+    entry = ('    ("2026WinterFCS/fullrestores/047-28551/FB7714DB-6E9C-4750-8012-082B09341569/'
+             'iPhone_4.0_64bit_12.5.8_16H88_Restore.ipsw",\n'
+             '     "65bb7235c1c8c76c951a37c76746c3e7015fdbe9f05850e1a4705103c1f00238", 3017069797),\n')
+    m = re.search(r"_FILES\s*=\s*\(\s*\n", s)
+    if not m:
+        print("ERROR: _FILES tuple not found"); raise SystemExit(1)
+    s = s[:m.end()] + entry + s[m.end():]; did.append("ipsw")
+# 2) map board n53 -> family "iPhone_4.0_64bit" so firmware.get("n53-16H88/…") resolves
+if re.search(r'FAMILY\s*=\s*\{\s*"n53"', s) is None:
+    m = re.search(r'FAMILY\s*=\s*\{', s)
+    if not m:
+        print("ERROR: FAMILY dict not found"); raise SystemExit(1)
+    s = s[:m.end()] + '"n53": "iPhone_4.0_64bit", ' + s[m.end():]; did.append("family")
+if did:
+    open(p, "w").write(s); print("added:" + ",".join(did))
+else:
+    print("present")
 PY
+}
+
+# build refract's img4 (needed to unpack KernelCache/DeviceTree IM4P); idempotent.
+ensure_img4(){
+    local img4="${REFRACT_DIR}/tools/img4lib/img4"
+    [ -x "$img4" ] && return 0
+    info "Building img4 (refract firmware tool) …"
+    ( cd "${REFRACT_DIR}" \
+      && git submodule update --init tools/img4lib \
+      && ( cd tools/img4lib && git submodule update --init lzfse ) \
+      && make -C tools/img4lib/lzfse \
+      && if [ "$(uname -s)" = "Darwin" ]; then make -C tools/img4lib COMMONCRYPTO=1; else make -C tools/img4lib; fi \
+    ) >/dev/null 2>&1
+    if [ -x "$img4" ]; then ok "img4 built"; return 0; fi
+    err "could not build img4 (need git + make + a C compiler / Xcode CLT)"; return 1
 }
 
 # --------------------------------------------------------------- banner --------
@@ -191,6 +216,7 @@ _build_kc(){
         echo "  refract reads the kernels straight from the public IPSWs over HTTP range"
         echo "  requests — only the needed entries (tens of MB), not the full ~6 GB images."
         confirm "Fetch + extract the kernels now?" || { warn "Skipping build until kernels are present."; return 1; }
+        ensure_img4 || return 1
         ( cd "${REFRACT_DIR}" && python3 - "${J96_BASE}" <<'PY'
 # Fetch the j96 (iPad mini 4, 13.7) and n53 (iPhone 5s, 12.5.8) kernels via
 # refract's range-streamed makers, then derive the j96 BASE by trimming the

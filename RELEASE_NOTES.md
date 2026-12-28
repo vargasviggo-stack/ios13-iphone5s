@@ -1,4 +1,6 @@
-**n53 v0.0.4** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+**n53 v0.0.5** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+
+**0.0.5 fix:** a fresh-clone build needs two things the build step didn't do: it now **compiles `img4`** (refract's IM4P tool; `COMMONCRYPTO=1` on macOS, no OpenSSL) before fetching kernels, and it registers the **`n53` board in `FAMILY`** so `firmware.get` can resolve the 5s donor kernel. Verified end-to-end from a cleared cache: clean build, 10 kexts, kernelcache 35,995,648 bytes.
 
 **0.0.4 fix:** the build step asked refract for a firmware maker that doesn't exist (`kernel.base.raw`), crashing with `KeyError`. Now it fetches the valid `kernel.raw` and derives the base by trimming the stray trailing Mach-O (kc_expand precondition). Verified end-to-end: clean build, 10 kexts, kernelcache 35,995,648 bytes.
 

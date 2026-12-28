@@ -176,3 +176,14 @@ Format:
 - Fix: fetch valid j96+n53 kernel.raw, then derive kernel.base.raw by trimming the stray trailing
   Mach-O at max(seg fileoff+filesize) (= end of __PRELINK_INFO). Verified: base md5==known-good,
   family_port clean (verify_problems [], 10 kexts, 35,995,648 bytes). Bundle v0.0.4.
+
+### 2026-12-28 — fix: build needs img4 built + n53 in FAMILY
+- Fresh-clone build hit two blockers the cached container masked:
+  (1) tools/img4lib/img4 not compiled -> FileNotFoundError when firmware.get unpacks the KernelCache.
+  (2) firmware.get("n53-16H88/kernel.raw") -> KeyError: n53, because ports.ipsw_sources.FAMILY had no
+      "n53" mapping (patch_ipsw_source added the IPSW to SOURCES but not the board->family entry).
+- Fix: ensure_img4() builds img4 (submodules + lzfse + make; COMMONCRYPTO=1 on macOS, plain on Linux),
+  called before the kernel fetch; patch_ipsw_source now also adds FAMILY["n53"]="iPhone_4.0_64bit"
+  (idempotent, independent of the IPSW check). Verified end-to-end from a cleared kernel cache: img4
+  built, both kernels derived, family_port clean (verify_problems [], 10 kexts, 35,995,648 bytes,
+  md5 e717165f == known-good). Bundle v0.0.5.
