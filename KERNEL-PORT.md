@@ -532,3 +532,25 @@ HDMI/external-video, likely inert with no external display attached).
 
 **Status:** ADBE0 bring-up ≈99% (ledger clean); display stays deferred in the shipping config until the 3
 IOMFG maps are settled. Nothing on the device changes; the first boot remains headless as before.
+
+---
+
+## Update (r) 2026-12-28 — all deferred drivers probed: readiness map
+
+Enabled every remaining deferred driver one at a time (on top of the green config, in the scratch clone;
+the shipping config is unchanged) and recorded exactly how far each gets. Ranked best → worst:
+
+| Driver | Result | What remains |
+|--------|--------|--------------|
+| **AppleVXE380** (H.264 video encoder) | ✅ **builds clean** — kernelcache emits, `verify_problems []`, `guessed_slots {}`, 0 failures | nothing; it ports with no extra seeds |
+| **AppleBasebandN51** (cellular) | ≈99% — rewrite ledger fully clean (0 undecided, 0 failures) | 2 cross-kernel correspondences: a code fn `0x7d5eef0` and a `__DATA` global `0x88d9b00` (object +0x118) |
+| **AppleH6ADBE0** (display) | ≈99% — ledger clean (2339 rewrites, 0 undecided) | 3 restructured-IOMFG fn maps (`0x81dcc58/b4`, `0x81dce88`) — see Update (q) |
+| **AppleCS42L67Audio** (codec) | close — 658 rewrites | ~9 undecided vcalls (slots 0x5a0–0x898, "candidate maps inconsistent") + 3 conditional + 9 `unknown`; likely 1–2 FIELD_SEEDS on the audio sub-object (same shape as the ADBE0 IOAVVideoInterface fix) |
+| **wlan** (BCMWLAN HSIC stack) | moderate | HSICShim: ~12 vcalls needing `IOUSBHostPipe`/`IOUSBHostIOSource` typing (USB-host slot shifts in iOS 13); HSICDevice: 2 vcalls at slot 0x5e0 whose candidate classes lack the slot |
+| **com.apple.AGXG3** (GPU) | far — 4865 rewrites, **502 guessed**, 34 LOAD_SEEDS failures, 447 field + 17 type-contradiction ledger items | the heavy per-site base-pointer data-flow RE (AGXAccelerator/channel/event-machine field typing); as long documented, the deepest remaining tail |
+
+Headline: **VXE380 ports completely clean** — it can be moved out of `_PERIPH_DEFER` and shipped in the
+kernelcache whenever wanted (it only changes the known-good md5; the build stays valid). Baseband and ADBE0
+are each one small cross-kernel-address pass from done; audio is a short receiver-seed pass; Wi-Fi is a
+medium USB-pipe-typing pass; the GPU is the real mountain. The shipping config is still the minimal headless
+set (byte-identical known-good kernelcache); none of this changed what runs on the device.
