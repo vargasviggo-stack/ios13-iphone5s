@@ -1,4 +1,17 @@
-**n53 v0.0.8** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+**n53 v0.0.9** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+
+**0.0.9 change (test-ready):** everything needed to actually boot-test on the 5s is now in the kit.
+- **Serial capture now works.** `tools/capture_serial.py` (which menu 6 → `S` calls) was missing; it is now
+  included — a dependency-light logger that auto-detects the USB-UART cable, tees the boot log to
+  `serial.log`, and flushes per line so a panic that kills the link is still saved. Reading the headless
+  boot was impossible without it.
+- **Preflight check.** Menu 6 → `P` reports host-tool / serial-cable / disk / build readiness (touches no
+  device) so the install doesn't fail halfway.
+- **Engine patches shipped.** The overlay now carries small, idempotent refract engine patches
+  (`refract-overlay/engine-patches/`, applied by menu 2 and `apply-overlay.sh`); verified to leave the
+  shipping kernelcache byte-identical. The GPU (AGXG3) now reaches a fully clean rewrite ledger; it and the
+  other deferred drivers are each blocked only on a small set of device-gated items (see KERNEL-PORT.md
+  Updates (x)/(y)). Kernelcache unchanged from 0.0.8.
 
 **0.0.8 change:** the **AppleVXE380** H.264 video encoder now ships in the kernelcache. It ports completely
 clean (empty audit `verify_problems` / `guessed_slots` / `skipped`), so a clean build now shows **11

@@ -356,6 +356,57 @@ device_status(){
 }
 
 # --- 6. device bring-up (tethered) ---------------------------------------------
+# device-test readiness check: report go/no-go per item, change nothing, touch no device
+preflight_device(){
+    banner; echo; info "Device-test preflight — checks only, nothing is written and the phone is not touched"; echo
+    local warns=0 fails=0
+    _p_ok(){   ok "$1"; }
+    _p_warn(){ warn "$1"; warns=$((warns+1)); }
+    _p_fail(){ err "$1"; fails=$((fails+1)); }
+
+    echo "${B}Host tools${R}"
+    for t in gaster irecovery img4 python3; do
+        if command -v "$t" >/dev/null 2>&1; then _p_ok "found: $t"
+        elif [ "$t" = img4 ] && [ -x "${REFRACT_DIR}/tools/img4lib/img4" ]; then _p_ok "found: img4 (refract tools)"
+        else _p_fail "missing: $t  (needed for the device install/boot)"; fi
+    done
+    if python3 -c 'import usb' 2>/dev/null; then _p_ok "python 'pyusb' present"
+    else _p_warn "python 'pyusb' missing (pip3 install pyusb) — refract's DFU stages need it"; fi
+
+    echo; echo "${B}Serial cable (gating hardware)${R}"
+    local dev=""
+    for p in /dev/cu.usbserial* /dev/cu.SLAB_USBtoUART* /dev/cu.wchusbserial* /dev/tty.usbserial* /dev/ttyUSB* /dev/ttyACM*; do
+        [ -e "$p" ] && { dev="$p"; break; }
+    done
+    if [ -n "$dev" ]; then _p_ok "USB-UART present: ${dev}"
+    else _p_warn "no USB-UART device yet — without it you cannot read the headless boot log"; fi
+
+    echo; echo "${B}Offline build${R}"
+    local kc="${REFRACT_DIR}/ipsw/cache/derived/firmware/j96-17H35/kernelcache.a7_kexts.raw"
+    local kc2; kc2=$(ls "${REFRACT_DIR}"/out*/kernelcache.a7_kexts.raw 2>/dev/null | head -1)
+    if [ -f "$kc" ] || [ -n "$kc2" ]; then _p_ok "a built kernelcache is present"
+    else _p_warn "no kernelcache built yet — run option 4 (build) first"; fi
+
+    echo; echo "${B}Free disk${R} (the install phase downloads full IPSWs + extracts ~2.5 GB rootfs)"
+    local avail; avail=$(df -Pg "${REFRACT_DIR:-$HOME}" 2>/dev/null | awk 'NR==2{print $4}')
+    if [ -n "$avail" ] && [ "$avail" -ge 15 ] 2>/dev/null; then _p_ok "free space: ${avail} GB"
+    elif [ -n "$avail" ]; then _p_warn "only ${avail} GB free; the install phase wants ~15 GB"
+    else _p_warn "could not measure free disk"; fi
+
+    echo; echo "${B}You must confirm yourself${R} (cannot be checked from here):"
+    echo "  • Activation Lock cleared the official way (no bypass)."
+    echo "  • Stock iOS 12 is your backup — it is never written; a panic reboots into it."
+    echo "  • The iPhone 5s can enter DFU, and you will NEVER run 'llb dfu' on A7 (it bricks)."
+    echo "  • Your device identity (ECID/serial/IM4M) stays on this Mac; it never enters the repo."
+
+    echo
+    if [ "$fails" -gt 0 ]; then err "preflight: ${fails} blocker(s), ${warns} warning(s) — install the missing tools before option 6 → A."
+    elif [ "$warns" -gt 0 ]; then warn "preflight: ${warns} warning(s) — you can proceed, but read them first."
+    else ok "preflight: all host checks pass. Next: option 6 → S (serial) in one terminal, then 6 → A (all)."; fi
+    echo "  Full procedure: SERIAL-BOOT.md"
+    pause
+}
+
 bringup(){
     banner; echo
     cat <<EOF
@@ -377,6 +428,7 @@ ${B}${YLW}Device bring-up — read this first${R}
   build → boot in the right order (and re-signs with your IM4M). The individual
   stages below are for debugging; run them in order and don't skip rootfs-finalize.
 
+    P) preflight – check host tools / serial cable / disk are ready (no device)  ${GRN}[run first]${R}
     A) all       – full guided bring-up, verbose serial (-v serial=3)  ${GRN}[recommended]${R}
     S) serial    – detect the UART cable and start capturing to a log
 
@@ -393,6 +445,7 @@ ${B}${YLW}Device bring-up — read this first${R}
     q) back
 EOF
     local c; c=$(ask "  stage> ")
+    [ "$c" = "P" ] && { preflight_device; return; }
     [ "$c" = "S" ] && { serial_capture; pause; return; }
     [ "$c" = "L" ] && { confirm "Write stock LLB back (normal iOS 12 boot)?" && run_refract_llb restore; pause; return; }
     [ "$c" = "q" ] || [ -z "$c" ] && return
@@ -429,10 +482,10 @@ serial_capture(){
         return
     fi
     ok "serial device: ${dev}"
-    local log="${REFRACT_DIR}/serial.log"
+    local log="${REFRACT_DIR:-$OVERLAY_DIR}/serial.log"
     echo "  Capturing to ${log}. Start the boot (stage o) in another terminal."
-    echo "  Ctrl-C to stop capturing."
-    ( cd "${REFRACT_DIR}" && python3 tools/capture_serial.py "${log}" )
+    echo "  Ctrl-C to stop capturing (the log is flushed per line, so a panic is kept)."
+    python3 "${OVERLAY_DIR}/tools/capture_serial.py" "${log}" --dev "${dev}"
 }
 run_refract(){
     local stage="$1"; shift

@@ -16,7 +16,7 @@ bash n53kit.sh          # then pick  A) Do everything
 
 `A) Do everything` clones refract, applies the n53 overlay, registers the public iPhone 5s IPSW, fetches
 the small boot-set firmware, and builds the A7 kernelcache — behind one confirmation. A clean result shows
-`verify_problems: []` and 10 kexts. Double-clicking `n53kit.command` does the same in Terminal. Build the
+`verify_problems: []` and 11 kexts (10 headless + AppleVXE380). Double-clicking `n53kit.command` does the same in Terminal. Build the
 shareable bundle with `tools/make_release.sh`.
 
 ## Status

@@ -44,9 +44,9 @@ never leaves your Mac.
 
 ## Reading the result
 On the serial console you want to see, in order:
-- iBoot handing off, then the **XNU banner** (`darwin`/version), then **kext loading** for the 10
+- iBoot handing off, then the **XNU banner** (`darwin`/version), then **kext loading** for the 11
   synthesized A7 kexts (ApplePMGR, AppleS5L8960X*, AppleARMWatchDogTimer, AppleD2045PMU, display-panel
-  kexts, …).
+  kexts, AppleVXE380, …).
 - The kernel reaching **`launchd`** / userland (you may then get an SSH prompt from the ramdisk tooling).
 
 If instead you get a **panic**: copy the serial text. The panic string + backtrace tells us exactly which

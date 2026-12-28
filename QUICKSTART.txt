@@ -22,7 +22,7 @@ RUN IT
      fetches the small boot-set firmware, and builds the A7 kernelcache.
      It reads what it needs from the public IPSWs over HTTP range requests —
      no full 6 GB download for this offline build. A clean result shows
-     verify_problems: []  and 10 kexts.
+     verify_problems: []  and 11 kexts (incl. AppleVXE380).
 
 WHAT IT DOES NOT DO
   - It never writes to your iOS 12 (that stays as your backup).
