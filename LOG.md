@@ -170,3 +170,9 @@ Format:
   step reported "copied". The build would then fail for lack of devices/ports/native13_n53/donor files.
 - Fix: portable `_overlay_copy` (mkdir -p + cp) with per-file existence/copy checks; the step now aborts
   loudly (return 1) if any file is missing or can't be copied. Bundle bumped to v0.0.3.
+
+### 2026-12-28 — fix: build requested a non-existent firmware maker
+- _build_kc called firmware.get("j96-17H35/kernel.base.raw"), not a refract MAKER -> KeyError.
+- Fix: fetch valid j96+n53 kernel.raw, then derive kernel.base.raw by trimming the stray trailing
+  Mach-O at max(seg fileoff+filesize) (= end of __PRELINK_INFO). Verified: base md5==known-good,
+  family_port clean (verify_problems [], 10 kexts, 35,995,648 bytes). Bundle v0.0.4.

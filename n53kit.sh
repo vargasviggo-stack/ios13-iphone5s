@@ -190,9 +190,32 @@ _build_kc(){
         warn "Donor/base kernels not extracted yet."
         echo "  refract reads the kernels straight from the public IPSWs over HTTP range"
         echo "  requests — only the needed entries (tens of MB), not the full ~6 GB images."
-        confirm "Fetch + extract the kernels now?" && (
-            cd "${REFRACT_DIR}" && python3 -c 'from core import firmware; firmware.get("j96-17H35/kernel.base.raw"); firmware.get("n53-16H88/kernel.raw")'
-        ) || { warn "Skipping build until kernels are present."; return 1; }
+        confirm "Fetch + extract the kernels now?" || { warn "Skipping build until kernels are present."; return 1; }
+        ( cd "${REFRACT_DIR}" && python3 - "${J96_BASE}" <<'PY'
+# Fetch the j96 (iPad mini 4, 13.7) and n53 (iPhone 5s, 12.5.8) kernels via
+# refract's range-streamed makers, then derive the j96 BASE by trimming the
+# stray trailing Mach-O (kc_expand's precondition): cut at the end of the last
+# real segment (__PRELINK_INFO) of the main Mach-O.
+import sys, struct
+from pathlib import Path
+from core import firmware
+j96_base = Path(sys.argv[1])
+j96_raw = firmware.get("j96-17H35/kernel.raw")     # valid maker
+firmware.get("n53-16H88/kernel.raw")               # donor (A7 12.5.8)
+if not j96_base.exists():
+    buf = Path(j96_raw).read_bytes()
+    assert struct.unpack("<I", buf[:4])[0] == 0xfeedfacf, "j96 kernel.raw not Mach-O"
+    ncmds = struct.unpack("<I", buf[16:20])[0]; off = 32; end = 0
+    for _ in range(ncmds):
+        cmd, sz = struct.unpack("<II", buf[off:off+8])
+        if cmd == 0x19:  # LC_SEGMENT_64
+            fo, fs = struct.unpack("<QQ", buf[off+40:off+56])
+            end = max(end, fo + fs)
+        off += sz
+    j96_base.write_bytes(buf[:end])
+    print(f"  base kernel: trimmed {len(buf)-end} trailing bytes -> {j96_base} ({end} bytes)")
+PY
+        ) || { err "kernel fetch/derive failed"; return 1; }
     fi
     echo; info "Running family_port …"; echo
     ( cd "${REFRACT_DIR}" && \

@@ -1,4 +1,6 @@
-**n53 v0.0.3** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+**n53 v0.0.4** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+
+**0.0.4 fix:** the build step asked refract for a firmware maker that doesn't exist (`kernel.base.raw`), crashing with `KeyError`. Now it fetches the valid `kernel.raw` and derives the base by trimming the stray trailing Mach-O (kc_expand precondition). Verified end-to-end: clean build, 10 kexts, kernelcache 35,995,648 bytes.
 
 **0.0.3 fix:** the overlay step used `install -D` (GNU-only), which fails on macOS (`install: illegal option -- D`) and silently left the 4 overlay files uncopied. Now a portable `mkdir -p` + `cp` with error checking — the step aborts loudly if a file can't be copied.
 
