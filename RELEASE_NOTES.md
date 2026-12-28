@@ -1,4 +1,10 @@
-**Open-and-run test build** for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+**n53 v0.0.2** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+
+**What's in 0.0.2**
+- `A) Do everything`: one-shot host-side setup + offline kernelcache build (clone refract, apply overlay, register the public 5s IPSW, fetch boot-set firmware by range, build). Deterministic, clean (26/26 symbols, 10 kexts).
+- `n53kit.command` double-click launcher; firmware fetched on demand (no Apple firmware vendored).
+- First-boot **serial validation** path (`SERIAL-BOOT.md` + bring-up option `S` serial capture, `m` extract-im4m, verbose `-v serial=3` boot). Still **headless** (display/GPU/Wi-Fi/touch deferred) — the first boot is validated over the serial console, not on screen.
+
 
 > ⚠️ **TETHERED · EXPERIMENTAL.** Your stock **iOS 12 is preserved** — a panic just reboots into it. Nothing here bypasses Activation Lock (clear it the official way first), puts an A7 into permanent DFU, or stores your device's identity.
 
