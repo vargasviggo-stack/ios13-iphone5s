@@ -189,9 +189,12 @@ check_env(){
     [ -f "${REFRACT_DIR}/${J96_BASE}" ]      && ok "j96 base kernel extracted"   || warn "j96 base kernel not extracted yet (menu 3 will fetch)"
     [ -f "${REFRACT_DIR}/${IPHONE6_KERNEL}" ] && ok "iphone6 kernel extracted"    || warn "iphone6 kernel not extracted yet (menu 3 will fetch)"
 
-    # device tools (only needed on the Mac for bring-up)
+    # refract's own build tool (not a system PATH tool)
     echo
-    for t in gaster irecovery img4 idevicerestore; do
+    [ -x "${REFRACT_DIR}/tools/img4lib/img4" ] && ok "img4 built (refract)" || info "img4 not built yet (menu 4 builds it on first fetch)"
+
+    # device tools (only needed on the Mac for bring-up; refract ships gaster in tools/)
+    for t in irecovery idevicerestore; do
         command -v "$t" >/dev/null 2>&1 && ok "tool: $t" || info "tool not on PATH: $t (needed only for device bring-up)"
     done
     pause
@@ -360,14 +363,20 @@ ${B}${YLW}Device bring-up — read this first${R}
   kernel booted over the ${B}serial console${R} (a USB-UART cable on the 5s) and/or SSH.
   See SERIAL-BOOT.md for the full procedure and what a good boot looks like.
 
-  Stages (refract runs its own safety/identity checks):
+  ${B}Recommended:${R} run ${B}A) all${R} — refract does init → ramdisk → im4m → install →
+  build → boot in the right order (and re-signs with your IM4M). The individual
+  stages below are for debugging; run them in order and don't skip rootfs-finalize.
+
+    A) all       – full guided bring-up, verbose serial (-v serial=3)  ${GRN}[recommended]${R}
     S) serial    – detect the UART cable and start capturing to a log
+
     i) init      – create the iOS 13 system record + volumes plan
     m) im4m      – extract-im4m (your device's signing ticket; stays local)
     r) ramdisk   – boot the restore ramdisk (sets up the install)
     v) volumes   – create the new APFS System/Data (iOS 12 untouched)
     f) rootfs    – install the j96 userland onto the new volume
     p) patch     – patch-rootfs  (trustcache etc.)
+    z) finalize  – rootfs-finalize (seal the new system; required before build)
     b) build     – assemble the boot image (kernelcache + dt + trustcache)
     o) boot      – tethered boot into iOS 13, verbose serial (-v serial=3)
     L) llb-restore – write stock LLB back (return to normal iOS 12 boot)  ${GRN}[safe]${R}
@@ -379,15 +388,18 @@ EOF
     [ "$c" = "q" ] || [ -z "$c" ] && return
     local sys; sys=$(ask "  system id (e.g. 13, or 'new:13' to create) [new:13]: " "new:13")
     local XP="--allow-experimental --device ${DEVICE} --system ${sys}"
+    local SERIAL_BA="-v serial=3 amfi_get_out_of_my_way=1 cs_enforcement_disable=1 wdt=-1"
     case "$c" in
+        A) run_refract all      $XP --bootargs "$SERIAL_BA" ;;
         i) run_refract init     $XP ;;
         m) run_refract extract-im4m $XP ;;
         r) run_refract ramdisk  $XP ;;
         v) run_refract volumes  $XP ;;
         f) run_refract rootfs   $XP ;;
         p) run_refract patch-rootfs $XP ;;
+        z) run_refract rootfs-finalize $XP ;;
         b) run_refract build    $XP ;;
-        o) run_refract boot     $XP --bootargs "-v serial=3 amfi_get_out_of_my_way=1 cs_enforcement_disable=1 wdt=-1" ;;
+        o) run_refract boot     $XP --bootargs "$SERIAL_BA" ;;
         *) warn "unknown stage" ;;
     esac
     pause

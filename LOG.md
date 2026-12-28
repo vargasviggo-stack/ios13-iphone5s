@@ -205,3 +205,14 @@ Format:
   kernelcache 35,995,648 bytes. Matches the in-container known-good exactly.
 - Increment 1 (headless kernel) now reproducible by a normal user from the release bundle. Next: serial
   boot validation on-device (needs USB-UART cable).
+
+### 2026-12-28 — audit: device bring-up + portability pass
+- Audited n53kit for macOS (bash 3.2 / BSD coreutils) and fresh-env bugs beyond the build path.
+- REAL bug: menu 6 offered i/m/r/v/f/p/b/o but omitted rootfs-finalize (a real refract stage between
+  patch-rootfs and build). A manual run in menu order would fail the install. Fixed: added z) finalize
+  AND A) all (the full guided flow init->ramdisk->im4m->install[incl rootfs-finalize]->build->boot,
+  re-signed with the IM4M) as the recommended, can-not-skip-a-step path.
+- check_env: img4 lives at refract tools/img4lib/img4, not on PATH; check its real location instead.
+- SERIAL-BOOT.md: recommend menu 6 -> A (all); manual stages marked debug-only, in order.
+- No bash-4 features, no GNU-only coreutils, all dir vars quoted (space-safe), .command launcher quoted,
+  extract_firmware.py stdlib-only (works on system python 3.9). Bundle v0.0.7.

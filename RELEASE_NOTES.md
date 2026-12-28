@@ -1,4 +1,6 @@
-**n53 v0.0.6** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+**n53 v0.0.7** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+
+**0.0.7 fix:** device bring-up (menu 6) now has **`A) all`** — the full guided on-device flow (init → ramdisk → im4m → install → build → boot, re-signed with your IM4M), the recommended path. It also adds the **`rootfs-finalize`** stage that the manual list was missing (a manual run could otherwise fail the install). `check_env` now reports `img4` from refract's own tree. Build path unchanged.
 
 **0.0.6 fix:** refract needs **Python ≥ 3.10** (pinned numpy/capstone), but macOS ships `python3` 3.9 → `ModuleNotFoundError: numpy`. n53kit now prepares a proper Python env (`.venv`) and runs the build + device stages through it: it reuses a system Python ≥ 3.10 if present, otherwise falls back to refract's own `bootstrap.sh` (one-time Python 3.12 download). First build may take a bit longer while this is set up.
 

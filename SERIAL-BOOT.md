@@ -27,22 +27,20 @@ userland — before investing in display/GPU/input drivers. It does **not** give
 
 ## Procedure
 Do the offline build first (`n53kit.sh` → *Do everything*, or option 4). Then, in `n53kit.sh` →
-**6) Device bring-up**, run the stages in order (each asks before it runs; n53 is experimental so every
-stage passes `--allow-experimental`):
+**6) Device bring-up**. The 5s must be in **pwned DFU** (`gaster pwn`) so the IM4M can be read and the
+boot chain sent. Two ways:
 
-1. `i` **init** — create the iOS 13 system record and volume plan.
-2. `m` **extract-im4m** — grab this device's signing ticket (IM4M). Put the 5s in **pwned DFU** first
-   (`gaster pwn`). The IM4M is written under refract locally; it never leaves your Mac.
-3. `r` **ramdisk** — boot the restore ramdisk (sets up the install over SSH).
-4. `v` **volumes** — create the new APFS System/Data. iOS 12 untouched.
-5. `f` **rootfs** — install the iOS 13.7 (j96) userland onto the new System volume.
-6. `p` **patch-rootfs** — apply the rootfs patches + trust cache.
-7. `b` **build** — assemble the boot image from the ported kernelcache + device tree + trust cache,
-   signed with your IM4M.
-8. `S` **serial** — in a second terminal, start the serial capture (`n53kit.sh` → 6 → `S`). It finds the
-   UART device and logs to `refract/serial.log`.
-9. `o` **boot** — with the 5s in DFU, tethered-boot. n53kit passes verbose serial boot-args
-   (`-v serial=3 amfi_get_out_of_my_way=1 cs_enforcement_disable=1 wdt=-1`).
+**Recommended — one shot:**
+1. `S` **serial** — in a second terminal, start the serial capture (`n53kit.sh` → 6 → `S`). It finds the
+   USB-UART device and logs to `refract/serial.log`.
+2. `A` **all** — refract runs the whole flow in the right order: init → ramdisk → extract-im4m → volumes →
+   rootfs → patch-rootfs → **rootfs-finalize** → build → **boot**, re-signing with your device's IM4M, and
+   passes verbose serial boot-args (`-v serial=3 …`). This is the safe path — you can't skip a step.
+
+**Manual (for debugging only)** — run the stages *in this order*, don't skip `rootfs-finalize`:
+`i` init → `m` extract-im4m → `r` ramdisk → `v` volumes → `f` rootfs → `p` patch-rootfs →
+`z` **rootfs-finalize** → `b` build → `o` boot. The IM4M (from `m`) is written under refract locally and
+never leaves your Mac.
 
 ## Reading the result
 On the serial console you want to see, in order:
