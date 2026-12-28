@@ -554,3 +554,28 @@ kernelcache whenever wanted (it only changes the known-good md5; the build stays
 are each one small cross-kernel-address pass from done; audio is a short receiver-seed pass; Wi-Fi is a
 medium USB-pipe-typing pass; the GPU is the real mountain. The shipping config is still the minimal headless
 set (byte-identical known-good kernelcache); none of this changed what runs on the device.
+
+---
+
+## Update (s) 2026-12-28 — audio (CS42L67) receiver-typing: 5 of ~9 ambiguous vcalls resolved
+
+Safe, analysis-based progress on `AppleCS42L67Audio` (no cross-kernel address guessing). The driver keeps
+two private helper objects — the "Mikey" jack/accessory-detection bus — in fields `[this+0x238]` and
+`[this+0x250]`. Identified their classes from the vtables the driver writes into them
+(`str x8,[x0]` with x8 = vtable+0x10): `0x7570338` → **AppleCS42L67MikeyBus**, `0x756f9f8` →
+**AppleCS42L67Mikey**. Adding
+
+    FIELD_SEEDS: ("AppleCS42L67Audio", 0x238): "AppleCS42L67MikeyBus"
+                 ("AppleCS42L67Audio", 0x250): "AppleCS42L67Mikey"
+
+resolves 5 of the ~9 undecided vcalls plus one conditional. **5 remain**, all on AppleEmbeddedAudio-family
+objects reached indirectly (so they need RET_SEEDS / RECEIVER_SEEDS, not a field prior):
+- `0x86362f4`, `0x863ecf0` (slot 0x5d8) — receiver = return of AppleEmbeddedAudio fn `0x7f088d4` (a key
+  lookup + tail-call; its key is a chained pointer at `[0x74603e8]`).
+- `0x863d9c4` (slot 0x5a0) — receiver reached via the global at `[0x7466140]`.
+- `0x8635864` (slot 0x9e8) — conditional "if receiver is AppleEmbeddedAudio it's wrong" (x22).
+- `0x863df54` (slot 0x208) — conditional "if receiver is IOHIDElementPrivate it's wrong" (x21).
+
+Next pass: identify what `0x7f088d4` returns and the `[0x7466140]` global's class, then seed those four.
+The work-in-progress is recorded in `refract-overlay/wip/native13_n53.audio-wip.py`. Shipping config still
+green/minimal; nothing on the device changed.
