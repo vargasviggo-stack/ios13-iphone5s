@@ -266,33 +266,61 @@ ${B}${YLW}Device bring-up — read this first${R}
   gaster + checkm8 for the A7, and the iPhone 5s in DFU. You must have cleared
   Activation Lock the official way beforehand.
 
+  First-boot validation is HEADLESS: the screen stays black. You confirm the
+  kernel booted over the ${B}serial console${R} (a USB-UART cable on the 5s) and/or SSH.
+  See SERIAL-BOOT.md for the full procedure and what a good boot looks like.
+
   Stages (refract runs its own safety/identity checks):
+    S) serial    – detect the UART cable and start capturing to a log
     i) init      – create the iOS 13 system record + volumes plan
-    r) ramdisk   – boot the restore ramdisk
+    m) im4m      – extract-im4m (your device's signing ticket; stays local)
+    r) ramdisk   – boot the restore ramdisk (sets up the install)
     v) volumes   – create the new APFS System/Data (iOS 12 untouched)
     f) rootfs    – install the j96 userland onto the new volume
     p) patch     – patch-rootfs  (trustcache etc.)
     b) build     – assemble the boot image (kernelcache + dt + trustcache)
-    o) boot      – tethered boot into iOS 13
+    o) boot      – tethered boot into iOS 13, verbose serial (-v serial=3)
     L) llb-restore – write stock LLB back (return to normal iOS 12 boot)  ${GRN}[safe]${R}
     q) back
 EOF
     local c; c=$(ask "  stage> ")
+    [ "$c" = "S" ] && { serial_capture; pause; return; }
+    [ "$c" = "L" ] && { confirm "Write stock LLB back (normal iOS 12 boot)?" && run_refract_llb restore; pause; return; }
+    [ "$c" = "q" ] || [ -z "$c" ] && return
     local sys; sys=$(ask "  system id (e.g. 13, or 'new:13' to create) [new:13]: " "new:13")
     local XP="--allow-experimental --device ${DEVICE} --system ${sys}"
     case "$c" in
         i) run_refract init     $XP ;;
+        m) run_refract extract-im4m $XP ;;
         r) run_refract ramdisk  $XP ;;
         v) run_refract volumes  $XP ;;
         f) run_refract rootfs   $XP ;;
         p) run_refract patch-rootfs $XP ;;
         b) run_refract build    $XP ;;
-        o) run_refract boot     $XP ;;
-        L) confirm "Write stock LLB back (normal iOS 12 boot)?" && run_refract_llb restore ;;
-        q|"") return ;;
+        o) run_refract boot     $XP --bootargs "-v serial=3 amfi_get_out_of_my_way=1 cs_enforcement_disable=1 wdt=-1" ;;
         *) warn "unknown stage" ;;
     esac
     pause
+}
+
+# detect the USB-UART cable and tail refract's serial capture
+serial_capture(){
+    banner; echo; info "Serial console capture"; echo
+    local dev=""
+    for p in /dev/cu.usbserial* /dev/cu.SLAB_USBtoUART* /dev/cu.wchusbserial* /dev/ttyUSB*; do
+        [ -e "$p" ] && { dev="$p"; break; }
+    done
+    if [ -z "$dev" ]; then
+        warn "No USB-UART device found (looked for /dev/cu.usbserial*, /dev/ttyUSB* …)."
+        echo "  The 5s serial console needs a USB-to-UART cable wired to the Lightning port."
+        echo "  Plug it in and try again. Without it you can't read the boot log."
+        return
+    fi
+    ok "serial device: ${dev}"
+    local log="${REFRACT_DIR}/serial.log"
+    echo "  Capturing to ${log}. Start the boot (stage o) in another terminal."
+    echo "  Ctrl-C to stop capturing."
+    ( cd "${REFRACT_DIR}" && python3 tools/capture_serial.py "${log}" )
 }
 run_refract(){
     local stage="$1"; shift
@@ -311,6 +339,7 @@ docs(){
     banner; echo
     cat <<EOF
   Port status & method : ${OVERLAY_DIR}/KERNEL-PORT.md
+  First-boot (serial)  : ${OVERLAY_DIR}/SERIAL-BOOT.md
   Install / build steps: ${OVERLAY_DIR}/refract-overlay/INSTALL.md
   Firmware extractor    : ${OVERLAY_DIR}/tools/extract_firmware.py
   Log                  : ${OVERLAY_DIR}/LOG.md

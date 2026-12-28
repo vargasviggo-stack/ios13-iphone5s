@@ -155,3 +155,11 @@ Format:
   (identity fields are syscfg refs or zero). INSTALL.md updated (copy step + open item #3 done).
 - Remaining large/device-coupled input: the j96 rootfs DMG (userland + dynamic trustcache), which is a Mac
   build step.
+
+### 2026-12-28 — first-boot (serial) validation path
+- Added SERIAL-BOOT.md: honest end-to-end procedure to validate the headless kernel boots over the serial
+  console (USB-UART cable required; no screen yet). Grounded in refract's real stages (init/extract-im4m/
+  ramdisk/volumes/rootfs/patch-rootfs/build/boot) and its UART capture (tools/capture_serial.py).
+- n53kit bring-up: added serial-cable detection + capture (option S), extract-im4m (m), and verbose serial
+  boot-args on the boot stage (-v serial=3 …). No llb dfu, iOS 12 preserved.
+- Rationale: validate the base boots before investing in the display back-end (ADBE0) RE grind.
