@@ -615,3 +615,36 @@ So the realistic remaining ladder, easiest → hardest: **VXE380 (done)** → au
 or device obs) → **Wi-Fi HSIC shim** (small, J72-verbatim) → **ADBE0 / baseband** cross-kernel address maps
 (few but risky) → **Wi-Fi Core** (big seed-port) → **AGX GPU** (biggest, 502 guessed). Shipping config
 unchanged; nothing on the device changed.
+
+---
+
+## Update (u) 2026-12-28 — Wi-Fi seed-port DONE (ledger clean); the real wall is the same as ADBE0
+
+Ported J72's **entire** BCMWLAN seed set to n53 and the wlan family now rewrites with a **fully clean
+ledger (0 undecided, down from 119)**. Method, same as ADBE0 but at scale: the A7 wlan kexts are the same
+code in both 16H88 donors, at a constant per-kext slide (CoreLegacy / HSIC / HSICShim / IO80211Family
+**+0x5968**, HSICDevice **−0x23260**), so every one of J72's address-keyed seeds translates by the slide —
+and **all 124 verified byte-identical** (0 mismatches): 13 RECEIVER_SEEDS, 67 SITE_SEEDS, 1 CALL_SEEDS,
+8 LOAD_SEEDS, 3 MANUAL `load:`, **35 SETTLED_CALLS** (these were the key — the 7 "USB pipe" vcalls the
+engine couldn't place are actually `IOCommandGate::commandSleep/commandWakeup`), plus 6 verbatim
+(class,offset) FIELD_SEEDS and **one new** n53 field seed found by hand:
+`("AppleBCMWLANCore", 0xa78) → AppleBCMWLANIO80211APSTAInterface` (the object in Core+0xa78 whose 0x2ac/0x2a8
+flags word two leaf functions read/write). The full verified port is saved at
+`refract-overlay/wip/native13_n53.wlan-wip.py`; the generator is in the session scratchpad.
+
+Then it stops exactly where ADBE0 does — the **cross-kernel correspondence** phase: **19 old-kernel (iphone6
+12) addresses have no 12→13 mapping** into the j96-13 base. 15 are in IO80211Family (several are tiny
+`ldr x0,[x0,#0x160]; ret` thunks), 4 are kernel text. The matcher's own verdict: only **3** have a unique
+code-sig match (`0x7ae4364→0x74ee10c`, `0x7fc1eb8→0x7500510`, `0x7fcc1ec→0x717886c`, all "short signature:
+verify" — low exact-word overlap, plausibly right but not certain); the other **16** are ambiguous
+(2–171 identical masked candidates) or xref-not-unique. A wrong address is a device data-abort, so wlan is
+**not shipped** and the 19 are left unmapped — the same risky blocker as ADBE0's 3 IOMFG maps.
+
+**Strategic takeaway:** the per-driver "receiver RE" that looked huge is mostly a *mechanical* J72-seed
+translation (the A7 kexts are byte-identical between the two 16H88 donors at a per-kext slide), which is safe
+and verifiable. The one blocker that recurs on **every** non-trivial driver is the 12→13 cross-kernel
+address correspondence for restructured/boilerplate helper functions — and that is the thing best resolved
+with a booting kernelcache + serial observation, not by guessing. So the sensible order is: finish the
+mechanical seed-ports (GPU/AGX next — expect it to go ledger-clean the same way), ship VXE380 and validate a
+boot, then resolve the cross-kernel maps per-driver against a live device. Shipping config still green;
+nothing on the device changed.
