@@ -10,7 +10,8 @@ OUT="${ROOT}/dist"; mkdir -p "$OUT"
 
 mkdir -p "$STG/n53kit"
 cp "$ROOT"/n53kit.command "$ROOT"/n53kit.sh "$ROOT"/QUICKSTART.txt \
-   "$ROOT"/README.md "$ROOT"/KERNEL-PORT.md "$ROOT"/LOG.md "$STG/n53kit/"
+   "$ROOT"/README.md "$ROOT"/KERNEL-PORT.md "$ROOT"/SERIAL-BOOT.md \
+   "$ROOT"/RELEASE_NOTES.md "$ROOT"/LOG.md "$STG/n53kit/"
 cp -r "$ROOT"/tools "$ROOT"/refract-overlay "$STG/n53kit/"
 find "$STG" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
 chmod +x "$STG/n53kit/n53kit.command" "$STG/n53kit/n53kit.sh" "$STG/n53kit/tools/extract_firmware.py"
