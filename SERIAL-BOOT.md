@@ -10,6 +10,9 @@ userland — before investing in display/GPU/input drivers. It does **not** give
 
 ## Safety (unchanged)
 - The install goes on a **new APFS volume**. Your stock **iOS 12 is never written** and stays your backup.
+  This port sets `default_placement=new`, so refract places iOS 13 on **free** slices and never on the
+  stock System/Data (`s1`/`s2`). It needs free space in the APFS container first — **free ~3–4 GB** on the
+  5s before you start, or the install has nowhere to go.
 - The boot is **tethered**: iOS 13 runs only while driven from the Mac; a **panic reboots into iOS 12**.
 - **Never** `refract.py llb dfu` on A7 (not offered by n53kit) — it bricks until a full restore. The only
   LLB action here is `llb restore` (returns to a normal iOS 12 boot).
@@ -28,17 +31,22 @@ userland — before investing in display/GPU/input drivers. It does **not** give
 ## Procedure
 Do the offline build first (`n53kit.sh` → *Do everything*, or option 4). Then, in `n53kit.sh` →
 **6) Device bring-up**. The 5s must be in **pwned DFU** (`gaster pwn`) so the IM4M can be read and the
-boot chain sent. Two ways:
+boot chain sent. Run the steps in this order:
 
-**Recommended — one shot:**
-1. `S` **serial** — in a second terminal, start the serial capture (`n53kit.sh` → 6 → `S`). It finds the
-   USB-UART device and logs to `refract/serial.log`.
-2. `A` **all** — refract runs the whole flow in the right order: init → ramdisk → extract-im4m → volumes →
+**Recommended — guided:**
+1. `P` **preflight** — checks host tools / serial cable / disk / build are ready. Touches no device.
+2. `I` **identify** — with the 5s in DFU, refract boots its ramdisk and reads your partition layout. This
+   is **required before `A`**: it is what lets refract pick **free** slices for iOS 13 instead of stopping
+   (it never uses `s1`/`s2`, so iOS 12 is safe either way). Run `l` afterwards to see iOS 12 still listed.
+3. `S` **serial** — in a second terminal, start the serial capture (`6` → `S`). It finds the USB-UART
+   device and logs to `serial.log` (flushed per line, so a panic is still saved).
+4. `A` **all** — refract runs the whole flow in the right order: init → ramdisk → extract-im4m → volumes →
    rootfs → patch-rootfs → **rootfs-finalize** → build → **boot**, re-signing with your device's IM4M, and
    passes verbose serial boot-args (`-v serial=3 …`). This is the safe path — you can't skip a step.
 
-**Manual (for debugging only)** — run the stages *in this order*, don't skip `rootfs-finalize`:
-`i` init → `m` extract-im4m → `r` ramdisk → `v` volumes → `f` rootfs → `p` patch-rootfs →
+**Manual (for debugging only)** — run the stages *in this order*, run `I` (identify) once before `v`, and
+don't skip `rootfs-finalize`:
+`I` identify → `i` init → `m` extract-im4m → `r` ramdisk → `v` volumes → `f` rootfs → `p` patch-rootfs →
 `z` **rootfs-finalize** → `b` build → `o` boot. The IM4M (from `m`) is written under refract locally and
 never leaves your Mac.
 

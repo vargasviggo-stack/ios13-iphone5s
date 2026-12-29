@@ -382,15 +382,20 @@ preflight_device(){
     else _p_warn "no USB-UART device yet — without it you cannot read the headless boot log"; fi
 
     echo; echo "${B}Offline build${R}"
-    local kc="${REFRACT_DIR}/ipsw/cache/derived/firmware/j96-17H35/kernelcache.a7_kexts.raw"
-    local kc2; kc2=$(ls "${REFRACT_DIR}"/out*/kernelcache.a7_kexts.raw 2>/dev/null | head -1)
-    if [ -f "$kc" ] || [ -n "$kc2" ]; then _p_ok "a built kernelcache is present"
-    else _p_warn "no kernelcache built yet — run option 4 (build) first"; fi
+    local kc="${REFRACT_DIR}/${BUILD_OUT}/kernelcache.a7_kexts.raw"
+    if [ -f "$kc" ]; then
+        local sz; sz=$(wc -c < "$kc" 2>/dev/null)
+        _p_ok "kernelcache present (${sz} bytes) at ${BUILD_OUT}/"
+    else _p_warn "no kernelcache at ${BUILD_OUT}/ yet — run option 4 (build) first"; fi
 
     echo; echo "${B}Free disk${R} (the install phase downloads full IPSWs + extracts ~2.5 GB rootfs)"
-    local avail; avail=$(df -Pg "${REFRACT_DIR:-$HOME}" 2>/dev/null | awk 'NR==2{print $4}')
-    if [ -n "$avail" ] && [ "$avail" -ge 15 ] 2>/dev/null; then _p_ok "free space: ${avail} GB"
-    elif [ -n "$avail" ]; then _p_warn "only ${avail} GB free; the install phase wants ~15 GB"
+    local tgt="${REFRACT_DIR}"; [ -d "$tgt" ] || tgt="$HOME"
+    # df -Pk is POSIX (1K blocks) and works on both macOS and Linux; column 4 = available KB
+    local kb; kb=$(df -Pk "$tgt" 2>/dev/null | awk 'NR==2{print $4}')
+    if [ -n "$kb" ] 2>/dev/null && [ "$kb" -gt 0 ] 2>/dev/null; then
+        local gb=$(( kb / 1024 / 1024 ))
+        if [ "$gb" -ge 15 ]; then _p_ok "free space: ${gb} GB"
+        else _p_warn "only ${gb} GB free; the install phase wants ~15 GB"; fi
     else _p_warn "could not measure free disk"; fi
 
     echo; echo "${B}You must confirm yourself${R} (cannot be checked from here):"
@@ -424,11 +429,19 @@ ${B}${YLW}Device bring-up — read this first${R}
   kernel booted over the ${B}serial console${R} (a USB-UART cable on the 5s) and/or SSH.
   See SERIAL-BOOT.md for the full procedure and what a good boot looks like.
 
-  ${B}Recommended:${R} run ${B}A) all${R} — refract does init → ramdisk → im4m → install →
-  build → boot in the right order (and re-signs with your IM4M). The individual
-  stages below are for debugging; run them in order and don't skip rootfs-finalize.
+  ${B}Order:${R} ${B}P${R} (preflight) → ${B}I${R} (identify) → ${B}S${R} (serial, other terminal) → ${B}A${R} (all).
+  ${B}I) identify is required before A:${R} it learns your partition layout so refract
+  installs iOS 13 onto ${B}free${R} volumes. This port sets default_placement=new, so it
+  will ${B}never${R} overwrite your stock iOS 12 (s1/s2) — but without identify, A stops
+  with "先运行 slots identify". Use ${B}l${R} to confirm iOS 12 is listed and intact.
 
-    P) preflight – check host tools / serial cable / disk are ready (no device)  ${GRN}[run first]${R}
+  ${B}A) all${R} then does init → ramdisk → im4m → install → build → boot in the right
+  order (re-signed with your IM4M). The lowercase stages are for debugging; run them
+  in order and don't skip rootfs-finalize.
+
+    P) preflight – check host tools / serial cable / disk are ready (no device)  ${GRN}[1st]${R}
+    I) identify  – learn the device's partition layout (needs DFU)  ${GRN}[2nd — required before A]${R}
+    l) slots     – list systems + the recorded layout (confirm iOS 12 is intact)
     A) all       – full guided bring-up, verbose serial (-v serial=3)  ${GRN}[recommended]${R}
     S) serial    – detect the UART cable and start capturing to a log
 
@@ -446,6 +459,8 @@ ${B}${YLW}Device bring-up — read this first${R}
 EOF
     local c; c=$(ask "  stage> ")
     [ "$c" = "P" ] && { preflight_device; return; }
+    [ "$c" = "I" ] && { run_refract_slots identify --target n53-ios13 --allow-experimental; pause; return; }
+    [ "$c" = "l" ] && { run_refract_slots list --target n53-ios13 --allow-experimental; pause; return; }
     [ "$c" = "S" ] && { serial_capture; pause; return; }
     [ "$c" = "L" ] && { confirm "Write stock LLB back (normal iOS 12 boot)?" && run_refract_llb restore; pause; return; }
     [ "$c" = "q" ] || [ -z "$c" ] && return
@@ -499,6 +514,15 @@ run_refract_llb(){
     [ "$1" = "restore" ] || { err "refused: only llb restore is allowed here"; return 1; }
     ensure_refract_env || return 1
     ( cd "${REFRACT_DIR}" && "${REFRACT_PY}" refract.py llb restore --device "${DEVICE}" )
+}
+run_refract_slots(){
+    # refract.py slots takes its global flags (--target/--allow-experimental) BEFORE
+    # the subcommand, so pass them first: refract.py slots <flags…> <sub>
+    local sub="$1"; shift
+    info "refract.py slots $* ${sub}"
+    confirm "Run it?" || { warn "cancelled"; return; }
+    ensure_refract_env || return 1
+    ( cd "${REFRACT_DIR}" && "${REFRACT_PY}" refract.py slots "$@" "$sub" )
 }
 
 # --- 7. docs --------------------------------------------------------------------
