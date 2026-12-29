@@ -364,12 +364,23 @@ preflight_device(){
     _p_warn(){ warn "$1"; warns=$((warns+1)); }
     _p_fail(){ err "$1"; fails=$((fails+1)); }
 
-    echo "${B}Host tools${R}"
-    for t in gaster irecovery img4 python3; do
-        if command -v "$t" >/dev/null 2>&1; then _p_ok "found: $t"
-        elif [ "$t" = img4 ] && [ -x "${REFRACT_DIR}/tools/img4lib/img4" ]; then _p_ok "found: img4 (refract tools)"
-        else _p_fail "missing: $t  (needed for the device install/boot)"; fi
+    echo "${B}Host tools${R} (refract ships gaster/img4 in its tools/; irecovery from PATH)"
+    # refract resolves these from its own tools/ (ctx.tool -> REPO/tools/...), so check there too
+    _have_tool(){   # $1 tool name; prints where found or empty
+        command -v "$1" >/dev/null 2>&1 && { echo "PATH"; return 0; }
+        case "$1" in
+            img4) [ -x "${REFRACT_DIR}/tools/img4lib/img4" ] && { echo "refract tools/img4lib"; return 0; } ;;
+            *)    [ -x "${REFRACT_DIR}/tools/$1" ] && { echo "refract tools/"; return 0; } ;;
+        esac
+        return 1
+    }
+    for t in gaster img4 python3; do
+        local where; where=$(_have_tool "$t") && _p_ok "found: $t (${where})" || \
+            _p_fail "missing: $t  (needed for the device install/boot)"
     done
+    # irecovery: refract uses PATH or the gaster dir; a fresh clone may not ship it
+    if _have_tool irecovery >/dev/null; then _p_ok "found: irecovery"
+    else _p_warn "irecovery not on PATH — install it (brew install libirecovery) if the ramdisk stage can't talk to the device"; fi
     if python3 -c 'import usb' 2>/dev/null; then _p_ok "python 'pyusb' present"
     else _p_warn "python 'pyusb' missing (pip3 install pyusb) — refract's DFU stages need it"; fi
 
