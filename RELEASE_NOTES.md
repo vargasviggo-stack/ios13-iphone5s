@@ -1,6 +1,9 @@
-**n53 v0.0.9** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
+**n53 v0.0.10** — open-and-run test build for porting iOS 13.7 to the iPhone 5s (iPhone6,2 / n53) with [refract](https://github.com/CelestialSayuki/refract).
 
-**0.0.9 change (test-ready):** everything needed to actually boot-test on the 5s is now in the kit.
+**0.0.10 change:** fixes the first-real-test blocker — the kit now sets up refract's device tools (SSH
+ramdisk gaster) automatically instead of falling back to an unreliable download that could arrive corrupt.
+Menu 6 → `I`/`A` run `tools/setup.py` on first use when the gaster is missing (and check for Xcode CLI on
+macOS). Everything from the test-ready drop below is included.
 - **Serial capture now works.** `tools/capture_serial.py` (which menu 6 → `S` calls) was missing; it is now
   included — a dependency-light logger that auto-detects the USB-UART cable, tees the boot log to
   `serial.log`, and flushes per line so a panic that kills the link is still saved. Reading the headless
