@@ -7,6 +7,11 @@
   boot was impossible without it.
 - **Preflight check.** Menu 6 → `P` reports host-tool / serial-cable / disk / build readiness (touches no
   device) so the install doesn't fail halfway.
+- **Device tools now auto-set-up.** The kit never ran refract's `tools/setup.py`, so the first device stage
+  fell back to an unreliable `gaster-Darwin.zip` download (which could arrive corrupt and leave the SSH
+  ramdisk unbuildable). Menu 6 → `I`/`A` now run that setup automatically when the SSHRD gaster is missing —
+  building and placing it — and the preflight reports device-tool readiness (and flags a missing Xcode CLI on
+  macOS). Fixes a false "found: gaster" from the preflight matching the `tools/gaster` source directory.
 - **Resolver-on-device.** `tools/resolve_on_device.py` turns a boot log (+ an LLDB/KDP session over the same
   cable) into the refract seeds that activate the device-gated drivers — it reads the KASLR slide and panic
   backtrace, converts a live iOS 13 address to the static one refract stores, and prints the exact

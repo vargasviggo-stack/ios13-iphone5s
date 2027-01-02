@@ -193,7 +193,13 @@ check_env(){
     echo
     [ -x "${REFRACT_DIR}/tools/img4lib/img4" ] && ok "img4 built (refract)" || info "img4 not built yet (menu 4 builds it on first fetch)"
 
-    # device tools (only needed on the Mac for bring-up; refract ships gaster in tools/)
+    # device tools (only needed on the Mac for bring-up; refract's setup.py builds+places
+    # the SSHRD gaster — menu 6 → I/A runs that automatically on first use)
+    if [ -x "${REFRACT_DIR}/tools/SSHRD_Script/Darwin/gaster" ] || [ -x "${REFRACT_DIR}/tools/SSHRD_Script/Linux/gaster" ]; then
+        ok "device tools (SSHRD gaster) ready"
+    else
+        info "device tools not set up yet — menu 6 → I/A will run 'python3 tools/setup.py' (builds gaster)"
+    fi
     for t in irecovery idevicerestore; do
         command -v "$t" >/dev/null 2>&1 && ok "tool: $t" || info "tool not on PATH: $t (needed only for device bring-up)"
     done
@@ -364,21 +370,29 @@ preflight_device(){
     _p_warn(){ warn "$1"; warns=$((warns+1)); }
     _p_fail(){ err "$1"; fails=$((fails+1)); }
 
-    echo "${B}Host tools${R} (refract ships gaster/img4 in its tools/; irecovery from PATH)"
+    echo "${B}Host tools${R} (img4 built by refract; gaster built+placed by refract setup; irecovery from PATH)"
     # refract resolves these from its own tools/ (ctx.tool -> REPO/tools/...), so check there too
+    _isbin(){ [ -f "$1" ] && [ -x "$1" ]; }   # real executable file, not a dir
     _have_tool(){   # $1 tool name; prints where found or empty
         command -v "$1" >/dev/null 2>&1 && { echo "PATH"; return 0; }
         case "$1" in
-            img4) [ -x "${REFRACT_DIR}/tools/img4lib/img4" ] && { echo "refract tools/img4lib"; return 0; } ;;
-            *)    [ -x "${REFRACT_DIR}/tools/$1" ] && { echo "refract tools/"; return 0; } ;;
+            img4) _isbin "${REFRACT_DIR}/tools/img4lib/img4" && { echo "refract tools/img4lib"; return 0; } ;;
+            gaster) local p; for p in tools/SSHRD_Script/Darwin/gaster tools/SSHRD_Script/Linux/gaster; do
+                        _isbin "${REFRACT_DIR}/${p}" && { echo "refract SSHRD"; return 0; }; done ;;
+            *)    _isbin "${REFRACT_DIR}/tools/$1" && { echo "refract tools/"; return 0; } ;;
         esac
         return 1
     }
-    for t in gaster img4 python3; do
+    for t in img4 python3; do
         local where; where=$(_have_tool "$t") && _p_ok "found: $t (${where})" || \
             _p_fail "missing: $t  (needed for the device install/boot)"
     done
-    # irecovery: refract uses PATH or the gaster dir; a fresh clone may not ship it
+    # gaster: built+placed by refract's setup.py; the menu runs that on first device stage
+    if _have_tool gaster >/dev/null; then _p_ok "found: gaster (SSHRD, device tools ready)"
+    elif [ "$(uname -s)" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; then
+        _p_fail "device tools not set up AND Xcode CLI missing — run: xcode-select --install"
+    else _p_warn "device tools not set up yet — menu 6 → I/A will run refract setup (builds gaster) on first use"; fi
+    # irecovery: refract uses PATH or the SSHRD dir; a fresh clone may not ship it
     if _have_tool irecovery >/dev/null; then _p_ok "found: irecovery"
     else _p_warn "irecovery not on PATH — install it (brew install libirecovery) if the ramdisk stage can't talk to the device"; fi
     if python3 -c 'import usb' 2>/dev/null; then _p_ok "python 'pyusb' present"
@@ -421,6 +435,24 @@ preflight_device(){
     else ok "preflight: all host checks pass. Next: option 6 → S (serial) in one terminal, then 6 → A (all)."; fi
     echo "  Full procedure: SERIAL-BOOT.md"
     pause
+}
+
+ensure_device_tools(){   # place refract's SSHRD gaster so device stages don't fall back
+                         # to the unreliable gaster-Darwin.zip download
+    local os; os="$(uname -s)"
+    local g="${REFRACT_DIR}/tools/SSHRD_Script/Darwin/gaster"
+    [ "$os" = Linux ] && g="${REFRACT_DIR}/tools/SSHRD_Script/Linux/gaster"
+    [ -f "$g" ] && [ -x "$g" ] && return 0
+    warn "device tools not set up yet (SSHRD gaster missing at ${g})"
+    if [ "$os" = Darwin ] && ! xcode-select -p >/dev/null 2>&1; then
+        err "Xcode Command Line Tools are required to build gaster."
+        err "Run:  xcode-select --install   then retry this step."
+        return 1
+    fi
+    info "running refract's tool setup (fetches SSHRD_Script/dualra1n, builds+places gaster)…"
+    ( cd "${REFRACT_DIR}" && python3 tools/setup.py ) || { err "refract setup failed — see messages above"; return 1; }
+    [ -f "$g" ] && [ -x "$g" ] && { ok "device tools ready"; return 0; }
+    err "setup ran but the SSHRD gaster is still missing: ${g}"; return 1
 }
 
 bringup(){
@@ -470,11 +502,12 @@ ${B}${YLW}Device bring-up — read this first${R}
 EOF
     local c; c=$(ask "  stage> ")
     [ "$c" = "P" ] && { preflight_device; return; }
-    [ "$c" = "I" ] && { run_refract_slots identify --target n53-ios13 --allow-experimental; pause; return; }
+    [ "$c" = "I" ] && { ensure_device_tools && run_refract_slots identify --target n53-ios13 --allow-experimental; pause; return; }
     [ "$c" = "l" ] && { run_refract_slots list --target n53-ios13 --allow-experimental; pause; return; }
     [ "$c" = "S" ] && { serial_capture; pause; return; }
     [ "$c" = "L" ] && { confirm "Write stock LLB back (normal iOS 12 boot)?" && run_refract_llb restore; pause; return; }
     [ "$c" = "q" ] || [ -z "$c" ] && return
+    ensure_device_tools || { pause; return; }
     local sys; sys=$(ask "  system id (e.g. 13, or 'new:13' to create) [new:13]: " "new:13")
     local XP="--allow-experimental --device ${DEVICE} --system ${sys}"
     local SERIAL_BA="-v serial=3 amfi_get_out_of_my_way=1 cs_enforcement_disable=1 wdt=-1"
