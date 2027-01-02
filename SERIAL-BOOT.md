@@ -66,3 +66,20 @@ Likely honest outcomes for a first headless boot:
   pinpoints it and becomes the next increment.
 
 Paste the serial log (or the panic block) back and we take the next step from there.
+
+## Turning the log into driver fixes (`tools/resolve_on_device.py`)
+
+Once you have a boot log, this tool does the address bookkeeping for the device-gated references that
+can't be resolved from the files (restructured code, runtime `bss` values, runtime receiver classes):
+
+```bash
+python3 tools/resolve_on_device.py status                 # list what's still pending, per driver
+python3 tools/resolve_on_device.py parse serial.log       # pull the KASLR slide + panic backtrace
+python3 tools/resolve_on_device.py lldb --slide 0x…        # emit an LLDB/KDP script for the live reads
+python3 tools/resolve_on_device.py seed --old 0x… --live 0x… --slide 0x…   # -> a line for native13_n53.py
+```
+
+For live kernel reads, add `debug=0x2148 kdp_match_name=serial` to the boot-args (menu 6), then from the
+Mac: `lldb` → `kdp-remote /dev/cu.usbserial-XXXX`. The tool only re-expresses addresses you read — it
+touches no device and does no lock/DRM bypass. Paste each emitted line back and we rebuild with that driver
+activated, one at a time.

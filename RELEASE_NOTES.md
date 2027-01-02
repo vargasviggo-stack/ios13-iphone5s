@@ -7,6 +7,10 @@
   boot was impossible without it.
 - **Preflight check.** Menu 6 → `P` reports host-tool / serial-cable / disk / build readiness (touches no
   device) so the install doesn't fail halfway.
+- **Resolver-on-device.** `tools/resolve_on_device.py` turns a boot log (+ an LLDB/KDP session over the same
+  cable) into the refract seeds that activate the device-gated drivers — it reads the KASLR slide and panic
+  backtrace, converts a live iOS 13 address to the static one refract stores, and prints the exact
+  `native13_n53.py` line to paste. Touches no device; does no lock/DRM bypass. See SERIAL-BOOT.md.
 - **Partition identify + safety.** Menu 6 → `I` runs `slots identify` (needed before `A) all`, or refract
   stops at slice resolution) and `l` lists systems so you can confirm stock iOS 12 (`s1`/`s2`) is intact.
   The port already sets `default_placement=new`, so iOS 13 installs onto **free** volumes and iOS 12 is
